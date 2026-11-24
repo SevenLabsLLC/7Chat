@@ -12,4 +12,4 @@ Product documents live at the repository root so GitHub and agents find them wit
 - [CHANGELOG](../CHANGELOG.md)
 - [AGENTS](../AGENTS.md)
 
-Milestone 1 is the foundation: accounts, the web shell, and local infrastructure. Later milestones are listed in the roadmap and are not implemented in this tree.
+Milestone 2 is the current product: accounts, communities, and text. Later milestones are listed in the roadmap and are not implemented in this tree.

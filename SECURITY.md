@@ -1,6 +1,6 @@
 # Security
 
-Milestone 1 threat model: protect account passwords and session secrets on a single API, and do not pretend later controls exist.
+Threat model: protect account passwords and session secrets, and authorize every community and message read or write on the server. Do not describe controls that are not in the tree.
 
 ## In place
 
@@ -15,6 +15,11 @@ Milestone 1 threat model: protect account passwords and session secrets on a sin
 - Auth bodies are validated on the server with Zod. Passwords are capped at 128 characters.
 - `AuthRateLimitGuard` counts attempts per IP in Redis (`INCR` + `EXPIRE`). Over the limit returns 429 and `Retry-After`. If Redis is down, the count is in-process only and is not a cluster-wide limit.
 - `PermissionsGuard` checks bits assigned by the server. The client cannot send a permission set.
+- Community and channel reads and writes call `AccessService` on the server. A member without `ViewChannel` cannot list, read, or post in that channel. A member without `ManageRoles` cannot create roles. The web hides buttons it knows about, and the API still returns 403 if those calls are made anyway.
+- Message bodies are validated with Zod and rate limited per user (`MESSAGE_RATE_LIMIT_MAX` per window, default 30 per 10 seconds) with the same Redis-or-process-local behavior as auth limits.
+- Socket.IO rejects the handshake unless the cookie or bearer token resolves to a live session. Bearer wins over the cookie, matching HTTP.
+- Messages are stored as markdown source. The web renderer escapes `<`, `>`, and the other HTML characters before it adds formatting tags, so a message cannot run a script or an event handler. This is not a sanitizer for uploaded files, because uploads do not exist.
+- Direct messages are refused when either person has blocked the other. Group and channel reads still require membership or channel permission.
 - Helmet is enabled. Content-Security-Policy is off so the Swagger UI can load. That is a gap, not a finished browser policy.
 - Production error responses do not include stack traces.
 - `.env` is gitignored. `.env.example` has local defaults only. The Compose password `7chat` is a development default.
@@ -25,7 +30,9 @@ Milestone 1 threat model: protect account passwords and session secrets on a sin
 - A content security policy on the web app.
 - Session rotation on login beyond issuing a new row (old rows remain until they expire or are logged out). Login does not revoke other sessions.
 - Audit logging, security headers on the static web image beyond nginx defaults, and dependency update automation.
-- End-to-end encryption. Nothing in this milestone encrypts message contents because messages do not exist. Do not describe 7Chat as an E2E product.
+- End-to-end encryption. Message text is stored in Postgres in the clear. Do not describe 7Chat as an E2E product.
+- Object storage. Avatar and banner fields are URLs the client sends. `POST /api/v1/users/me/media` returns 501.
+- A separate realtime process, attachment scanning, and moderation actions.
 - Redis rate limits fail open to an in-process counter. A production deployment that needs a hard global limit should treat Redis as required and change this fallback.
 
 ## Reporting

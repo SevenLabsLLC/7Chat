@@ -45,6 +45,8 @@ export const apiEnvSchema = z.object({
   ),
   AUTH_RATE_LIMIT_MAX: intWithDefault(20),
   AUTH_RATE_LIMIT_WINDOW_SECONDS: intWithDefault(60),
+  MESSAGE_RATE_LIMIT_MAX: intWithDefault(30),
+  MESSAGE_RATE_LIMIT_WINDOW_SECONDS: intWithDefault(10),
   ARGON2_MEMORY_KIB: intWithDefault(19456),
   ARGON2_TIME_COST: intWithDefault(2),
   ARGON2_PARALLELISM: intWithDefault(1),

@@ -1,6 +1,6 @@
 # Architecture
 
-7Chat Milestone 1 is a modular monolith for accounts, plus a web client. Realtime delivery is a separate process later. It is not a stub that pretends to chat.
+7Chat is a modular monolith. Accounts, communities, messages, and Socket.IO live in `apps/api`. `apps/gateway` is still a separate package, and Milestone 2 does not start a socket server there.
 
 ## Package manager
 
@@ -15,16 +15,24 @@ pnpm is the better fit for a long-lived monorepo:
 
 ## Processes
 
-| Process | Milestone 1 | Later |
+| Process | Now | Later |
 | --- | --- | --- |
-| `apps/api` | NestJS HTTP API. Auth, health, OpenAPI | Communities, messages, authorization on those resources |
-| `apps/web` | Vite React UI | Channel views that read real data |
-| `apps/gateway` | Exits after printing scaffold status | Socket.IO fanout. Not started |
+| `apps/api` | NestJS HTTP API and Socket.IO. Auth, communities, messages, presence | A dedicated fanout process only if this process should stop holding sockets |
+| `apps/web` | Vite React UI for communities, text, friends, and direct messages | Voice and the other later clients |
+| `apps/gateway` | Exits after printing that realtime lives in the API | Optional Socket.IO fanout process. Not started |
 | `apps/worker` | Exits after printing scaffold status | BullMQ consumers. Not started |
 | `apps/admin` | No application code | Staff UI |
 | `apps/android` | README only | Bearer-token client |
 
-PostgreSQL is the system of record. Redis holds auth rate-limit counters when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and counts limits in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
+PostgreSQL is the system of record. Redis holds auth and message rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
+
+## Realtime in Milestone 2
+
+Socket.IO is attached to the API HTTP server at `/socket.io`. The handshake accepts the same session as HTTP: `Authorization: Bearer` wins, then the `7chat_session` cookie. A missing or revoked session is rejected before the connection is established. The web app does not put the session token in `localStorage`. In development, Vite proxies `/api` and `/socket.io` so the cookie stays first-party.
+
+Message sends stay on HTTP, where Zod, the channel permission check, and the send rate limit run. The API then emits `message:create`, `message:update`, and `message:delete` to the community room or, for a direct or group conversation, to each member's user room. Typing is emitted only to sockets that joined that conversation after a write check. Presence is a Redis record updated when a socket connects, disconnects, or heartbeats. The displayed status stays up for 20 seconds after the last socket drops.
+
+`apps/gateway` is still a stub. The architecture kept that package so a later deployment can move fanout off the request process without rewriting clients. Milestone 2 does not do that split: a second process would need its own copy of session lookup and permission checks before it could safely emit, and the product is still one API instance. The stub prints that reason and exits.
 
 ## Shared packages
 
@@ -50,7 +58,7 @@ Logout revokes the session row and clears the cookie. A revoked token fails both
 
 ## Authorization
 
-`AuthGuard` loads the user from the session and sets `request.permissions` on the server. Milestone 1 always sets `0n` because communities and roles do not exist. `PermissionsGuard` reads `@RequirePermissions(...)` metadata and calls `@7chat/permissions`. `GET /api/v1/auth/me` runs both guards. The route declares no required bits, so any signed-in user passes. A future route must attach `AuthGuard` before `PermissionsGuard` so the bits exist before the check. There is no client-supplied permission field.
+`AuthGuard` loads the user from the session and sets `request.permissions` to `0n`. That field is not a community role. Community and channel routes call `AccessService`, which loads the owner flag, the default role, assigned roles, and channel overrides, then `resolveChannelPermissions` in `@7chat/permissions`. The owner short-circuits to every bit. A private channel is a channel override that denies `ViewChannel` and `SendMessages` on the default role. `PermissionsGuard` is still on `GET /api/v1/auth/me` and still does not grant bits by itself. There is no client-supplied permission bitmask. Role edits send permission names, and a non-owner cannot grant a bit they do not have or the administrator bit.
 
 ## HTTP layout
 
@@ -60,7 +68,7 @@ Global prefix `api/v1`. Swagger UI at `/api/docs` when enabled. Zod pipes valida
 
 The Vite config resolves `@7chat/sdk`, `@7chat/validation`, `@7chat/types`, and `@7chat/ui` to TypeScript source. Those packages also emit CommonJS for the Nest API. Loading that CommonJS from Vite's dev server failed named exports, so the web app does not import `packages/*/dist`.
 
-Dark theme is the default (`class="dark"` plus tokens in `@7chat/ui/tokens.css`). Light tokens are on `:root` and a toggle switches the class. The shell is a three-region layout: a narrow community rail, a channel column, and a main account panel. On a narrow viewport the rail and channel column sit in a drawer. There are no fake messages or fake servers.
+Dark theme is the default (`class="dark"` plus tokens in `@7chat/ui/tokens.css`). Light tokens are on `:root` and a toggle switches the class. The shell is a community rail, a channel or conversation column, the message or friends pane, and a member list on wide screens. On a narrow viewport the rail and sidebar sit in a drawer. The member list does too. There are no fake message transcripts. Markdown is rendered by `renderMarkdown` in `@7chat/ui`, which escapes HTML in the source before it emits any tags.
 
 The mark is an original seven-sided shape with a geometric 7. Accent color is brass on ink, not a purple chat-app clone.
 

@@ -1,5 +1,5 @@
 # @7chat/api
 
-NestJS modular monolith for Milestone 1: health, registration, login, logout, and the current user.
+NestJS modular monolith: accounts, profiles, friends, communities, text messages, and Socket.IO.
 
-See the repository `API.md` for routes that return 501. Prisma models for email verification, password reset, TOTP, and WebAuthn are storage only.
+See the repository `API.md`. Email verification, password reset, TOTP, WebAuthn, and media upload return 501. Prisma models for the auth factors are storage only.

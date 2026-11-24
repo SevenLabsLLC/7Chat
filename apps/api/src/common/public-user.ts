@@ -1,4 +1,4 @@
-import type { PublicUser } from "@7chat/types";
+import type { PresenceStatus, PublicProfile, PublicUser } from "@7chat/types";
 
 export interface UserRecord {
   id: string;
@@ -7,6 +7,13 @@ export interface UserRecord {
   displayName: string;
   emailVerifiedAt: Date | null;
   createdAt: Date;
+  bio: string;
+  status: PresenceStatus;
+  customStatus: string | null;
+  pronouns: string | null;
+  accentColor: string;
+  avatarUrl: string | null;
+  bannerUrl: string | null;
 }
 
 export function toPublicUser(user: UserRecord): PublicUser {
@@ -17,5 +24,28 @@ export function toPublicUser(user: UserRecord): PublicUser {
     displayName: user.displayName,
     emailVerified: user.emailVerifiedAt != null,
     createdAt: user.createdAt.toISOString(),
+    bio: user.bio,
+    status: user.status,
+    customStatus: user.customStatus,
+    pronouns: user.pronouns,
+    accentColor: user.accentColor,
+    avatarUrl: user.avatarUrl,
+    bannerUrl: user.bannerUrl,
+  };
+}
+
+export function toPublicProfile(user: UserRecord, displayed: PresenceStatus): PublicProfile {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    bio: user.bio,
+    status: displayed,
+    preference: user.status,
+    customStatus: user.customStatus,
+    pronouns: user.pronouns,
+    accentColor: user.accentColor,
+    avatarUrl: user.avatarUrl,
+    bannerUrl: user.bannerUrl,
   };
 }

@@ -2,7 +2,7 @@
   "name": "@7chat/gateway",
   "version": "0.1.0",
   "private": true,
-  "description": "Socket.IO gateway scaffold. Realtime messaging is not implemented in Milestone 1.",
+  "description": "Scale-out seam. Milestone 2 Socket.IO runs in the API process, not here.",
   "main": "./dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",

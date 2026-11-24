@@ -1,3 +1,4 @@
+import { permissionNames, type PermissionName } from "@7chat/permissions";
 import { z } from "zod";
 
 export const usernameSchema = z
@@ -43,3 +44,193 @@ export const loginSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const permissionNameSchema = z.enum(permissionNames as [PermissionName, ...PermissionName[]]);
+
+export const presencePreferenceSchema = z.enum(["online", "idle", "dnd", "offline"]);
+
+export const httpUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .url("Enter an http(s) URL")
+  .refine((value) => /^https?:\/\//i.test(value), "Enter an http(s) URL");
+
+export const optionalHttpUrlSchema = httpUrlSchema.nullable().optional();
+
+export const accentColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Use a color like #c4a35a");
+
+export const updateProfileSchema = z
+  .object({
+    displayName: displayNameSchema.optional(),
+    bio: z.string().trim().max(280).optional(),
+    status: presencePreferenceSchema.optional(),
+    customStatus: z.string().trim().max(80).nullable().optional(),
+    pronouns: z.string().trim().max(40).nullable().optional(),
+    accentColor: accentColorSchema.optional(),
+    avatarUrl: optionalHttpUrlSchema,
+    bannerUrl: optionalHttpUrlSchema,
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: "No profile fields to update" });
+
+export const usernameParamSchema = z.object({
+  username: usernameSchema,
+});
+
+export const idParamSchema = z.object({
+  id: z.string().min(1).max(40),
+});
+
+export const friendRequestSchema = z.object({
+  username: usernameSchema,
+});
+
+export const createCommunitySchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(400).optional(),
+  visibility: z.enum(["public", "private"]).optional(),
+  iconUrl: optionalHttpUrlSchema,
+  bannerUrl: optionalHttpUrlSchema,
+});
+
+export const updateCommunitySchema = z
+  .object({
+    name: z.string().trim().min(1).max(80).optional(),
+    description: z.string().trim().max(400).optional(),
+    visibility: z.enum(["public", "private"]).optional(),
+    iconUrl: optionalHttpUrlSchema,
+    bannerUrl: optionalHttpUrlSchema,
+  })
+  .refine((value) => Object.values(value).some((item) => item !== undefined), {
+    message: "No community fields to update",
+  });
+
+export const createCategorySchema = z.object({
+  name: z.string().trim().min(1).max(80),
+});
+
+export const updateCategorySchema = z.object({
+  name: z.string().trim().min(1).max(80),
+});
+
+export const createChannelSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  topic: z.string().trim().max(200).optional(),
+  categoryId: z.string().min(1).max(40).nullable().optional(),
+  private: z.boolean().optional(),
+});
+
+export const updateChannelSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80).optional(),
+    topic: z.string().trim().max(200).optional(),
+    categoryId: z.string().min(1).max(40).nullable().optional(),
+    private: z.boolean().optional(),
+  })
+  .refine((value) => Object.values(value).some((item) => item !== undefined), {
+    message: "No channel fields to update",
+  });
+
+export const createInviteSchema = z.object({
+  maxUses: z.number().int().min(1).max(1000).nullable().optional(),
+  expiresInSeconds: z.number().int().min(60).max(60 * 60 * 24 * 30).nullable().optional(),
+});
+
+export const roleBodySchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  color: accentColorSchema.nullable().optional(),
+  allow: z.array(permissionNameSchema).default([]),
+  deny: z.array(permissionNameSchema).default([]),
+});
+
+export const updateRoleSchema = z
+  .object({
+    name: z.string().trim().min(1).max(40).optional(),
+    color: accentColorSchema.nullable().optional(),
+    allow: z.array(permissionNameSchema).optional(),
+    deny: z.array(permissionNameSchema).optional(),
+  })
+  .refine((value) => Object.values(value).some((item) => item !== undefined), {
+    message: "No role fields to update",
+  });
+
+export const assignRolesSchema = z.object({
+  roleIds: z.array(z.string().min(1).max(40)).max(50),
+});
+
+export const channelOverrideSchema = z.object({
+  targetType: z.enum(["role", "member"]),
+  targetId: z.string().min(1).max(40),
+  allow: z.array(permissionNameSchema).default([]),
+  deny: z.array(permissionNameSchema).default([]),
+});
+
+export const replaceOverridesSchema = z.object({
+  overrides: z.array(channelOverrideSchema).max(100),
+});
+
+export const messageContentSchema = z.string().trim().min(1, "Message is empty").max(4000);
+
+export const createMessageSchema = z.object({
+  content: messageContentSchema,
+  replyToId: z.string().min(1).max(40).nullable().optional(),
+});
+
+export const editMessageSchema = z.object({
+  content: messageContentSchema,
+});
+
+export const messageQuerySchema = z.object({
+  cursor: z.preprocess(
+    (value) => (value === "" || value === undefined ? undefined : value),
+    z.string().min(1).max(40).optional(),
+  ),
+  limit: z.preprocess(
+    (value) => (value === undefined || value === "" ? 50 : value),
+    z.coerce.number().int().min(1).max(100),
+  ),
+});
+
+export const markReadSchema = z.object({
+  messageId: z.string().min(1).max(40).optional(),
+});
+
+export const createDmSchema = z.object({
+  kind: z.literal("dm"),
+  username: usernameSchema,
+});
+
+export const createGroupSchema = z.object({
+  kind: z.literal("group"),
+  usernames: z.array(usernameSchema).min(2).max(9),
+  name: z.string().trim().min(1).max(80).optional(),
+});
+
+export const createConversationSchema = z.discriminatedUnion("kind", [createDmSchema, createGroupSchema]);
+
+export const socketConversationSchema = z.object({
+  conversationId: z.string().min(1).max(40),
+});
+
+export const socketCommunitySchema = z.object({
+  communityId: z.string().min(1).max(40),
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type CreateCommunityInput = z.infer<typeof createCommunitySchema>;
+export type UpdateCommunityInput = z.infer<typeof updateCommunitySchema>;
+export type CreateChannelInput = z.infer<typeof createChannelSchema>;
+export type UpdateChannelInput = z.infer<typeof updateChannelSchema>;
+export type CreateInviteInput = z.infer<typeof createInviteSchema>;
+export type RoleBodyInput = z.infer<typeof roleBodySchema>;
+export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
+export type AssignRolesInput = z.infer<typeof assignRolesSchema>;
+export type ReplaceOverridesInput = z.infer<typeof replaceOverridesSchema>;
+export type CreateMessageInput = z.infer<typeof createMessageSchema>;
+export type EditMessageInput = z.infer<typeof editMessageSchema>;
+export type MessageQuery = z.infer<typeof messageQuerySchema>;
+export type MarkReadInput = z.infer<typeof markReadSchema>;
+export type CreateConversationInput = z.infer<typeof createConversationSchema>;

@@ -1,0 +1,158 @@
+import type { PublicProfile } from "@7chat/types";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { MessagePane } from "@/components/messages/MessagePane";
+import { DiscoverPanel } from "@/components/panels/DiscoverPanel";
+import { FriendsPanel } from "@/components/panels/FriendsPanel";
+import { ProfilePanel } from "@/components/panels/ProfilePanel";
+import { SettingsPanel } from "@/components/panels/SettingsPanel";
+import { StatusDot, statusLabel } from "@/components/people/StatusDot";
+import { CommunityRail } from "@/components/shell/CommunityRail";
+import { MemberList } from "@/components/shell/MemberList";
+import { Sidebar } from "@/components/shell/Sidebar";
+import { AppShell } from "@/components/shell/AppShell";
+import { api } from "@/lib/api";
+import { errorText } from "@/lib/errors";
+import { RealtimeProvider } from "@/lib/realtime";
+import { useLivePresence } from "@/stores/presence";
+import { useSession } from "@/stores/session";
+
+export function Workspace() {
+  return (
+    <RealtimeProvider>
+      <WorkspaceBody />
+    </RealtimeProvider>
+  );
+}
+
+function WorkspaceBody() {
+  const params = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const user = useSession((state) => state.user);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const communityId = params.communityId;
+  const channelId = params.channelId;
+  const conversationId = params.conversationId;
+  const inviteCode = params.code;
+
+  const detail = useQuery({
+    queryKey: ["community", communityId],
+    queryFn: () => api.community(communityId ?? ""),
+    enabled: Boolean(communityId),
+  });
+  const conversation = useQuery({
+    queryKey: ["conversation", conversationId],
+    queryFn: () => api.conversation(conversationId ?? ""),
+    enabled: Boolean(conversationId),
+  });
+
+  useEffect(() => {
+    if (!inviteCode) return;
+    let cancelled = false;
+    setInviteError(null);
+    void api
+      .joinInvite(inviteCode)
+      .then((joined) => {
+        if (cancelled) return;
+        void queryClient.invalidateQueries({ queryKey: ["communities"] });
+        navigate(`/c/${joined.community.id}`, { replace: true });
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setInviteError(errorText(error, "That invite could not be used."));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteCode, navigate, queryClient]);
+
+  const channel = detail.data?.channels.find((item) => item.id === channelId);
+  const dmTitle = conversation.data
+    ? conversation.data.name ||
+      conversation.data.members
+        .filter((member) => member.id !== user?.id)
+        .map((member) => member.displayName)
+        .join(", ") ||
+      "Conversation"
+    : "Conversation";
+
+  let main = <FriendsPanel />;
+  if (inviteCode) {
+    main = (
+      <div className="px-4 py-6">
+        {inviteError ? <p className="text-sm text-danger">{inviteError}</p> : <p className="text-sm text-muted">Joining with that invite…</p>}
+      </div>
+    );
+  } else if (windowPath("/discover")) {
+    main = <DiscoverPanel />;
+  } else if (windowPath("/profile")) {
+    main = <ProfilePanel />;
+  } else if (communityId && windowPath(`/c/${communityId}/settings`)) {
+    main = <SettingsPanel communityId={communityId} />;
+  } else if (conversationId) {
+    main = conversation.isError ? (
+      <p className="px-4 py-6 text-sm text-danger">{errorText(conversation.error, "This conversation is not available.")}</p>
+    ) : (
+      <MessagePane conversationId={conversationId} title={dmTitle} subtitle={conversation.data?.kind === "group" ? "Group conversation" : "Direct message"} />
+    );
+  } else if (communityId && channel) {
+    main = (
+      <MessagePane
+        conversationId={channel.conversationId}
+        title={channel.name}
+        subtitle={channel.topic || (channel.restricted ? "Private channel" : detail.data?.community.name)}
+      />
+    );
+  } else if (communityId && channelId && detail.data && !channel) {
+    main = <p className="px-4 py-6 text-sm text-muted">That channel is not in your view. It may be private, or it may not exist.</p>;
+  } else if (communityId && detail.isError) {
+    main = <p className="px-4 py-6 text-sm text-danger">{errorText(detail.error, "This community is not available.")}</p>;
+  } else if (communityId) {
+    main = (
+      <div className="px-4 py-6">
+        <h1 className="text-xl font-semibold">{detail.data?.community.name ?? "Community"}</h1>
+        <p className="mt-2 text-sm text-muted">{detail.data?.community.description || "Choose a channel."}</p>
+        {detail.isLoading ? <p className="mt-4 text-sm text-muted">Loading community…</p> : null}
+      </div>
+    );
+  }
+
+  const members = communityId && !inviteCode ? <MemberList communityId={communityId} /> : conversation.data ? <DmPeople people={conversation.data.members} selfId={user?.id} /> : null;
+
+  return (
+    <AppShell rail={<CommunityRail />} sidebar={<Sidebar />} members={members}>
+      {main}
+    </AppShell>
+  );
+}
+
+function windowPath(path: string) {
+  return window.location.pathname === path;
+}
+
+function DmPeople({ people, selfId }: { people: PublicProfile[]; selfId?: string }) {
+  const live = useLivePresence((state) => state.byUser);
+  return (
+    <aside aria-label="People" className="px-3 py-4">
+      <p className="px-2 text-xs font-medium uppercase tracking-[0.16em] text-muted">People</p>
+      <ul className="mt-3 space-y-2">
+        {people.map((person) => {
+          const status = live[person.id] ?? person.status;
+          return (
+            <li key={person.id} className="px-2 py-1">
+              <p className="text-sm font-medium" style={{ color: person.accentColor }}>
+                {person.displayName}
+                {person.id === selfId ? <span className="ml-1 text-xs text-muted">you</span> : null}
+              </p>
+              <p className="flex items-center gap-1 text-xs text-muted">
+                <StatusDot status={status} />
+                {person.customStatus || statusLabel(status)}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
+  );
+}

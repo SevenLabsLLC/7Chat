@@ -7,6 +7,35 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum PresencePreference {
+  online
+  idle
+  dnd
+  offline
+}
+
+enum CommunityVisibility {
+  public
+  private
+}
+
+enum ConversationKind {
+  channel
+  dm
+  group
+}
+
+enum RelationKind {
+  friend_request
+  friend
+  block
+}
+
+enum OverrideTarget {
+  role
+  member
+}
+
 /// Account record. emailVerifiedAt stays null until a verification flow exists.
 model User {
   id                      String                   @id @default(cuid())
@@ -15,6 +44,13 @@ model User {
   displayName             String
   passwordHash            String
   emailVerifiedAt         DateTime?
+  bio                     String                   @default("")
+  status                  PresencePreference       @default(online)
+  customStatus            String?
+  pronouns                String?
+  accentColor             String                   @default("#c4a35a")
+  avatarUrl               String?
+  bannerUrl               String?
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   sessions                Session[]
@@ -22,6 +58,16 @@ model User {
   passwordResetTokens     PasswordResetToken[]
   totpCredential          TotpCredential?
   webauthnCredentials     WebAuthnCredential[]
+  ownedCommunities        Community[]              @relation("CommunityOwner")
+  memberships             CommunityMember[]
+  roleAssignments         RoleAssignment[]
+  relationsFrom           UserRelation[]           @relation("RelationFrom")
+  relationsTo             UserRelation[]           @relation("RelationTo")
+  messages                Message[]
+  mentions                Mention[]
+  conversationMembers     ConversationMember[]
+  readStates              ReadState[]
+  invites                 Invite[]
 }
 
 /// Opaque session. tokenHash is SHA-256 of the cookie/bearer secret. The raw token is never stored.
@@ -40,7 +86,7 @@ model Session {
   @@index([expiresAt])
 }
 
-/// Storage only in Milestone 1. No sender writes these rows yet.
+/// Storage only. No sender writes these rows yet.
 model EmailVerificationToken {
   id        String    @id @default(cuid())
   userId    String
@@ -53,7 +99,7 @@ model EmailVerificationToken {
   @@index([userId])
 }
 
-/// Storage only in Milestone 1. Password reset is not implemented.
+/// Storage only. Password reset is not implemented.
 model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String
@@ -66,7 +112,7 @@ model PasswordResetToken {
   @@index([userId])
 }
 
-/// Storage only in Milestone 1. TOTP enrollment is not implemented.
+/// Storage only. TOTP enrollment is not implemented.
 model TotpCredential {
   id               String    @id @default(cuid())
   userId           String    @unique
@@ -76,7 +122,7 @@ model TotpCredential {
   createdAt        DateTime  @default(now())
 }
 
-/// Storage only in Milestone 1. WebAuthn ceremonies are not implemented.
+/// Storage only. WebAuthn ceremonies are not implemented.
 model WebAuthnCredential {
   id           String   @id @default(cuid())
   userId       String
@@ -88,4 +134,201 @@ model WebAuthnCredential {
   createdAt    DateTime @default(now())
 
   @@index([userId])
+}
+
+model Community {
+  id          String               @id @default(cuid())
+  name        String
+  description String               @default("")
+  iconUrl     String?
+  bannerUrl   String?
+  visibility  CommunityVisibility  @default(public)
+  ownerId     String
+  owner       User                 @relation("CommunityOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  members     CommunityMember[]
+  roles       Role[]
+  categories  Category[]
+  channels    Channel[]
+  invites     Invite[]
+
+  @@index([visibility, createdAt])
+  @@index([ownerId])
+}
+
+model CommunityMember {
+  communityId String
+  userId      String
+  joinedAt    DateTime  @default(now())
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId])
+  @@index([userId])
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  communityId String
+  community   Community        @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  name        String
+  color       String?
+  position    Int              @default(0)
+  allow       BigInt           @default(0)
+  deny        BigInt           @default(0)
+  isDefault   Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  assignments RoleAssignment[]
+
+  @@index([communityId])
+}
+
+model RoleAssignment {
+  roleId      String
+  userId      String
+  communityId String
+  role        Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, userId])
+  @@index([communityId, userId])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  name        String
+  position    Int       @default(0)
+  channels    Channel[]
+
+  @@index([communityId])
+}
+
+model Channel {
+  id           String            @id @default(cuid())
+  communityId  String
+  community    Community         @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  categoryId   String?
+  category     Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  name         String
+  topic        String            @default("")
+  position     Int               @default(0)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  overrides    ChannelOverride[]
+  conversation Conversation?
+
+  @@index([communityId, position])
+}
+
+model ChannelOverride {
+  id         String         @id @default(cuid())
+  channelId  String
+  channel    Channel        @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  targetType OverrideTarget
+  targetId   String
+  allow      BigInt         @default(0)
+  deny       BigInt         @default(0)
+
+  @@unique([channelId, targetType, targetId])
+}
+
+model Invite {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  inviterId   String
+  inviter     User      @relation(fields: [inviterId], references: [id], onDelete: Cascade)
+  revokedAt   DateTime?
+  expiresAt   DateTime?
+  maxUses     Int?
+  useCount    Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([communityId])
+}
+
+/// One row per direction. Accepted friends are stored both ways. A block is stored only from the blocker.
+model UserRelation {
+  id         String       @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  kind       RelationKind
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  fromUser   User         @relation("RelationFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User         @relation("RelationTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId, kind])
+  @@index([toUserId, kind])
+  @@index([fromUserId, kind])
+}
+
+model Conversation {
+  id          String               @id @default(cuid())
+  kind        ConversationKind
+  channelId   String?              @unique
+  channel     Channel?             @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  name        String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  members     ConversationMember[]
+  messages    Message[]
+  readStates  ReadState[]
+
+  @@index([kind])
+}
+
+model ConversationMember {
+  conversationId String
+  userId         String
+  joinedAt       DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorId       String
+  author         User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content        String
+  replyToId      String?
+  replyTo        Message?     @relation("MessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        Message[]    @relation("MessageReply")
+  createdAt      DateTime     @default(now())
+  editedAt       DateTime?
+  deletedAt      DateTime?
+  mentions       Mention[]
+
+  @@index([conversationId, createdAt, id])
+}
+
+model Mention {
+  id        String  @id @default(cuid())
+  messageId String
+  userId    String
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId])
+}
+
+model ReadState {
+  userId            String
+  conversationId    String
+  lastReadAt        DateTime
+  lastReadMessageId String?
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, conversationId])
 }

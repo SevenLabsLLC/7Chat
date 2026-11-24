@@ -9,8 +9,10 @@ interface SessionState {
   user: PublicUser | null;
   theme: ThemeName;
   navOpen: boolean;
+  membersOpen: boolean;
   setUser: (user: PublicUser | null) => void;
   setNavOpen: (open: boolean) => void;
+  setMembersOpen: (open: boolean) => void;
   setTheme: (theme: ThemeName) => void;
   toggleTheme: () => void;
 }
@@ -31,8 +33,10 @@ export const useSession = create<SessionState>((set, get) => ({
   user: null,
   theme: initialTheme(),
   navOpen: false,
+  membersOpen: false,
   setUser: (user) => set({ user, status: user ? "authenticated" : "anonymous" }),
   setNavOpen: (navOpen) => set({ navOpen }),
+  setMembersOpen: (membersOpen) => set({ membersOpen }),
   setTheme: (theme) => {
     applyTheme(theme);
     set({ theme });

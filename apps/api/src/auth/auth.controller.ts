@@ -98,7 +98,7 @@ export class AuthController {
   @ApiOperation({
     summary: "Return the signed-in user",
     description:
-      "AuthGuard resolves the session first. PermissionsGuard then checks server-side bits. Milestone 1 grants none, and this route does not require any.",
+      "AuthGuard resolves the session first. PermissionsGuard then checks the global bit field, which stays 0. Community permissions are resolved per resource and are not on this route.",
   })
   me(@CurrentUser() user: PublicUser) {
     return { user };

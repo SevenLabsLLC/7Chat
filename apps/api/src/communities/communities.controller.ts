@@ -1,0 +1,231 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, UseGuards } from "@nestjs/common";
+import { ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { PublicUser } from "@7chat/types";
+import {
+  assignRolesSchema,
+  createCategorySchema,
+  createChannelSchema,
+  createCommunitySchema,
+  createInviteSchema,
+  idParamSchema,
+  replaceOverridesSchema,
+  roleBodySchema,
+  updateCategorySchema,
+  updateChannelSchema,
+  updateCommunitySchema,
+  updateRoleSchema,
+  type AssignRolesInput,
+  type CreateChannelInput,
+  type CreateCommunityInput,
+  type CreateInviteInput,
+  type ReplaceOverridesInput,
+  type RoleBodyInput,
+  type UpdateChannelInput,
+  type UpdateCommunityInput,
+  type UpdateRoleInput,
+} from "@7chat/validation";
+import { z } from "zod";
+import { AuthGuard } from "../auth/auth.guard";
+import { CurrentUser } from "../auth/current-user.decorator";
+import { ZodValidationPipe } from "../common/zod-validation.pipe";
+import { CommunitiesService } from "./communities.service";
+
+const idSchema = z.string().min(1).max(40);
+const channelParams = z.object({ id: idSchema, channelId: idSchema });
+const categoryParams = z.object({ id: idSchema, categoryId: idSchema });
+const roleParams = z.object({ id: idSchema, roleId: idSchema });
+const memberParams = z.object({ id: idSchema, userId: idSchema });
+const inviteParams = z.object({ id: idSchema, inviteId: idSchema });
+
+@ApiTags("communities")
+@ApiCookieAuth()
+@UseGuards(AuthGuard)
+@Controller("communities")
+export class CommunitiesController {
+  constructor(private readonly communities: CommunitiesService) {}
+
+  @Get()
+  @ApiOperation({ summary: "Communities the caller belongs to" })
+  mine(@CurrentUser() user: PublicUser) {
+    return this.communities.listMine(user.id);
+  }
+
+  @Get("discover")
+  @ApiOperation({ summary: "Public communities" })
+  discover() {
+    return this.communities.discover();
+  }
+
+  @Post()
+  @ApiOperation({ summary: "Create a community. The caller becomes the owner." })
+  create(
+    @CurrentUser() user: PublicUser,
+    @Body(new ZodValidationPipe(createCommunitySchema)) body: CreateCommunityInput,
+  ) {
+    return this.communities.create(user.id, body);
+  }
+
+  @Get(":id")
+  @ApiOperation({ summary: "Community, categories, and channels the caller can view" })
+  get(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
+    return this.communities.get(user.id, params.id);
+  }
+
+  @Patch(":id")
+  @ApiOperation({ summary: "Update community profile fields" })
+  update(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(updateCommunitySchema)) body: UpdateCommunityInput,
+  ) {
+    return this.communities.update(user.id, params.id, body);
+  }
+
+  @Delete(":id")
+  @ApiOperation({ summary: "Delete a community. Owner only." })
+  remove(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
+    return this.communities.remove(user.id, params.id);
+  }
+
+  @Post(":id/join")
+  @ApiOperation({ summary: "Join a public community" })
+  join(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
+    return this.communities.joinPublic(user.id, params.id);
+  }
+
+  @Post(":id/leave")
+  @ApiOperation({ summary: "Leave a community. The owner cannot leave." })
+  leave(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
+    return this.communities.leave(user.id, params.id);
+  }
+
+  @Get(":id/members")
+  @ApiOperation({ summary: "Members and their live presence" })
+  members(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
+    return this.communities.members(user.id, params.id);
+  }
+
+  @Put(":id/members/:userId/roles")
+  @ApiOperation({ summary: "Replace a member's custom roles" })
+  assign(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(memberParams)) params: { id: string; userId: string },
+    @Body(new ZodValidationPipe(assignRolesSchema)) body: AssignRolesInput,
+  ) {
+    return this.communities.assignRoles(user.id, params.id, params.userId, body);
+  }
+
+  @Post(":id/categories")
+  createCategory(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(createCategorySchema)) body: { name: string },
+  ) {
+    return this.communities.createCategory(user.id, params.id, body.name);
+  }
+
+  @Patch(":id/categories/:categoryId")
+  updateCategory(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(categoryParams)) params: { id: string; categoryId: string },
+    @Body(new ZodValidationPipe(updateCategorySchema)) body: { name: string },
+  ) {
+    return this.communities.updateCategory(user.id, params.id, params.categoryId, body.name);
+  }
+
+  @Delete(":id/categories/:categoryId")
+  deleteCategory(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(categoryParams)) params: { id: string; categoryId: string },
+  ) {
+    return this.communities.deleteCategory(user.id, params.id, params.categoryId);
+  }
+
+  @Post(":id/channels")
+  createChannel(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(createChannelSchema)) body: CreateChannelInput,
+  ) {
+    return this.communities.createChannel(user.id, params.id, body);
+  }
+
+  @Patch(":id/channels/:channelId")
+  updateChannel(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(channelParams)) params: { id: string; channelId: string },
+    @Body(new ZodValidationPipe(updateChannelSchema)) body: UpdateChannelInput,
+  ) {
+    return this.communities.updateChannel(user.id, params.id, params.channelId, body);
+  }
+
+  @Delete(":id/channels/:channelId")
+  deleteChannel(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(channelParams)) params: { id: string; channelId: string },
+  ) {
+    return this.communities.deleteChannel(user.id, params.id, params.channelId);
+  }
+
+  @Put(":id/channels/:channelId/overrides")
+  overrides(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(channelParams)) params: { id: string; channelId: string },
+    @Body(new ZodValidationPipe(replaceOverridesSchema)) body: ReplaceOverridesInput,
+  ) {
+    return this.communities.replaceOverrides(user.id, params.id, params.channelId, body);
+  }
+
+  @Get(":id/roles")
+  roles(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
+    return this.communities.listRoles(user.id, params.id);
+  }
+
+  @Post(":id/roles")
+  createRole(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(roleBodySchema)) body: RoleBodyInput,
+  ) {
+    return this.communities.createRole(user.id, params.id, body);
+  }
+
+  @Patch(":id/roles/:roleId")
+  updateRole(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(roleParams)) params: { id: string; roleId: string },
+    @Body(new ZodValidationPipe(updateRoleSchema)) body: UpdateRoleInput,
+  ) {
+    return this.communities.updateRole(user.id, params.id, params.roleId, body);
+  }
+
+  @Delete(":id/roles/:roleId")
+  deleteRole(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(roleParams)) params: { id: string; roleId: string },
+  ) {
+    return this.communities.deleteRole(user.id, params.id, params.roleId);
+  }
+
+  @Get(":id/invites")
+  invites(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
+    return this.communities.listInvites(user.id, params.id);
+  }
+
+  @Post(":id/invites")
+  createInvite(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(createInviteSchema)) body: CreateInviteInput,
+  ) {
+    return this.communities.createInvite(user.id, params.id, body);
+  }
+
+  @Delete(":id/invites/:inviteId")
+  revokeInvite(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(inviteParams)) params: { id: string; inviteId: string },
+  ) {
+    return this.communities.revokeInvite(user.id, params.id, params.inviteId);
+  }
+}

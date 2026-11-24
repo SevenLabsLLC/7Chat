@@ -1,6 +1,6 @@
 # 7Chat
 
-7Chat is Seven Labs' real-time communications platform. This repository is Milestone 1: a maintainable monorepo, account authentication, and the signed-in web shell. Messaging, voice, video, moderation, bots, the admin dashboard, and the Android app are not built yet.
+7Chat is Seven Labs' real-time communications platform. Milestone 2 adds communities, text chat, and live updates on top of the Milestone 1 accounts. Voice, video, moderation, bots, the admin dashboard, and the Android app are not built yet.
 
 ## What works
 
@@ -10,11 +10,11 @@
 - Server-side validation (Zod), a CORS allowlist, and a rate limit on auth routes.
 - PostgreSQL via Prisma. Redis is connected and used for auth rate limits when it is up.
 - OpenAPI document at `/api/docs` outside production, unless `ENABLE_SWAGGER` overrides that.
-- Web app: sign in, register, and an authenticated shell with a community rail, channel sidebar, and main area. Those panes are empty on purpose.
+- Web app: sign in, register, and a working shell. You can create a community, add a text channel, send a message, and open a direct message. The message list is virtualized and pages with a cursor. Dark is the default theme. Light still works. A narrow window uses a drawer.
 
 ## What does not work yet
 
-Email verification, password reset, TOTP, and WebAuthn have database tables and 501 routes only. There is no chat, no Socket.IO server, no BullMQ worker, no LiveKit, no TURN, and no end-to-end encryption. See [ROADMAP.md](ROADMAP.md).
+Email verification, password reset, TOTP, and WebAuthn have database tables and 501 routes only. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because object storage upload is not implemented. There is no BullMQ worker, no LiveKit, no TURN, and no end-to-end encryption. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. See [ROADMAP.md](ROADMAP.md).
 
 ## Workspace
 
@@ -23,7 +23,7 @@ pnpm workspaces. The choice is explained in [ARCHITECTURE.md](ARCHITECTURE.md).
 ```text
 apps/web        Vite + React + Tailwind + shadcn-style UI
 apps/api        NestJS + Prisma
-apps/gateway    Socket.IO scaffold (prints status and exits)
+apps/gateway    Scale-out seam. Socket.IO is served by the API in Milestone 2; this process still exits
 apps/worker     BullMQ scaffold (prints status and exits)
 apps/admin      package placeholder, no UI
 apps/android    README only
