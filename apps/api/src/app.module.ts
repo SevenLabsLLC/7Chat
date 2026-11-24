@@ -1,0 +1,30 @@
+import { DynamicModule, Global, Module } from "@nestjs/common";
+import type { ApiEnv } from "@7chat/config";
+import { AuthModule } from "./auth/auth.module";
+import { API_ENV } from "./env";
+import { HealthModule } from "./health/health.module";
+import { PrismaModule } from "./prisma/prisma.module";
+import { RedisModule } from "./redis/redis.module";
+
+@Global()
+@Module({})
+export class EnvModule {
+  static register(env: ApiEnv): DynamicModule {
+    return {
+      module: EnvModule,
+      global: true,
+      providers: [{ provide: API_ENV, useValue: env }],
+      exports: [API_ENV],
+    };
+  }
+}
+
+@Module({})
+export class AppModule {
+  static register(env: ApiEnv): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [EnvModule.register(env), PrismaModule, RedisModule, AuthModule, HealthModule],
+    };
+  }
+}

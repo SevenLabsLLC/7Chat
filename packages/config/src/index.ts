@@ -1,0 +1,89 @@
+import { z } from "zod";
+
+function intWithDefault(fallback: number) {
+  return z.preprocess(
+    (value) => (value === undefined || value === "" ? fallback : value),
+    z.coerce.number().int().positive(),
+  );
+}
+
+function stringWithDefault(fallback: string) {
+  return z.preprocess(
+    (value) => (value === undefined || value === "" ? fallback : value),
+    z.string().min(1),
+  );
+}
+
+function boolWithDefault(fallback: boolean) {
+  return z.preprocess((value) => {
+    if (value === undefined || value === "") return fallback;
+    if (value === true || value === "true" || value === "1") return true;
+    if (value === false || value === "false" || value === "0") return false;
+    return value;
+  }, z.boolean());
+}
+
+export const apiEnvSchema = z.object({
+  NODE_ENV: z.preprocess(
+    (value) => (value === undefined || value === "" ? "development" : value),
+    z.enum(["development", "test", "production"]),
+  ),
+  API_HOST: stringWithDefault("0.0.0.0"),
+  API_PORT: intWithDefault(3001),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  REDIS_URL: stringWithDefault("redis://127.0.0.1:6379"),
+  CORS_ORIGINS: z.preprocess(
+    (value) =>
+      value === undefined || value === "" ? "http://localhost:5173,http://127.0.0.1:5173" : value,
+    z.string(),
+  ),
+  SESSION_COOKIE_NAME: stringWithDefault("7chat_session"),
+  SESSION_TTL_SECONDS: intWithDefault(60 * 60 * 24 * 14),
+  COOKIE_SECURE: z.preprocess(
+    (value) => (value === undefined || value === "" ? "auto" : value),
+    z.enum(["auto", "true", "false"]),
+  ),
+  AUTH_RATE_LIMIT_MAX: intWithDefault(20),
+  AUTH_RATE_LIMIT_WINDOW_SECONDS: intWithDefault(60),
+  ARGON2_MEMORY_KIB: intWithDefault(19456),
+  ARGON2_TIME_COST: intWithDefault(2),
+  ARGON2_PARALLELISM: intWithDefault(1),
+  TRUST_PROXY: boolWithDefault(false),
+  ENABLE_SWAGGER: z.preprocess(
+    (value) => (value === undefined || value === "" ? undefined : value),
+    z.enum(["true", "false"]).optional(),
+  ),
+});
+
+export type ApiEnv = z.infer<typeof apiEnvSchema>;
+
+export function parseApiEnv(source: Record<string, unknown> = process.env): ApiEnv {
+  const parsed = apiEnvSchema.safeParse(source);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join(".") || "env"}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid API environment: ${details}`);
+  }
+  return parsed.data;
+}
+
+export function parseCorsOrigins(value: string): string[] {
+  return value
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}
+
+/** Secure cookies in production unless COOKIE_SECURE explicitly overrides. */
+export function resolveCookieSecure(env: Pick<ApiEnv, "COOKIE_SECURE" | "NODE_ENV">): boolean {
+  if (env.COOKIE_SECURE === "true") return true;
+  if (env.COOKIE_SECURE === "false") return false;
+  return env.NODE_ENV === "production";
+}
+
+export function resolveSwaggerEnabled(env: Pick<ApiEnv, "ENABLE_SWAGGER" | "NODE_ENV">): boolean {
+  if (env.ENABLE_SWAGGER === "true") return true;
+  if (env.ENABLE_SWAGGER === "false") return false;
+  return env.NODE_ENV !== "production";
+}

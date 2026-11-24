@@ -1,0 +1,27 @@
+@import "@7chat/ui/tokens.css";
+@import "@fontsource/outfit/400.css";
+@import "@fontsource/outfit/500.css";
+@import "@fontsource/outfit/700.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: Outfit, "Avenir Next", "Segoe UI", sans-serif;
+  }
+
+  * {
+    border-color: hsl(var(--border));
+  }
+}

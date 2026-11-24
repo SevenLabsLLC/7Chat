@@ -1,0 +1,9 @@
+# Not loaded by Compose in Milestone 1.
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  - job_name: 7chat-api
+    metrics_path: /api/v1/health
+    static_configs:
+      - targets: ["api:3001"]
