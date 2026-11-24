@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import type { ApiEnv } from "@7chat/config";
+import { PasswordService } from "./password.service";
+
+const env = {
+  NODE_ENV: "test",
+  API_HOST: "127.0.0.1",
+  API_PORT: 3001,
+  DATABASE_URL: "postgresql://localhost/7chat",
+  REDIS_URL: "redis://127.0.0.1:6379",
+  CORS_ORIGINS: "http://localhost:5173",
+  SESSION_COOKIE_NAME: "7chat_session",
+  SESSION_TTL_SECONDS: 60,
+  COOKIE_SECURE: "false",
+  AUTH_RATE_LIMIT_MAX: 20,
+  AUTH_RATE_LIMIT_WINDOW_SECONDS: 60,
+  ARGON2_MEMORY_KIB: 19456,
+  ARGON2_TIME_COST: 2,
+  ARGON2_PARALLELISM: 1,
+  TRUST_PROXY: false,
+  ENABLE_SWAGGER: "false",
+} satisfies ApiEnv;
+
+describe("PasswordService", () => {
+  const passwords = new PasswordService(env);
+
+  it("hashes with argon2id and the configured cost parameters", async () => {
+    const hash = await passwords.hash("analytical1");
+    expect(hash.startsWith("$argon2id$")).toBe(true);
+    expect(hash).toContain("m=19456,t=2,p=1");
+    expect(await passwords.verify(hash, "analytical1")).toBe(true);
+    expect(await passwords.verify(hash, "wrong-password1")).toBe(false);
+  });
+
+  it("rejects a malformed hash instead of throwing", async () => {
+    expect(await passwords.verify("not-a-hash", "analytical1")).toBe(false);
+  });
+});

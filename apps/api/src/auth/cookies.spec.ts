@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import type { ApiEnv } from "@7chat/config";
+import { sessionCookieOptions } from "./cookies";
+
+function env(overrides: Partial<ApiEnv> = {}): ApiEnv {
+  return {
+    NODE_ENV: "development",
+    API_HOST: "0.0.0.0",
+    API_PORT: 3001,
+    DATABASE_URL: "postgresql://localhost/7chat",
+    REDIS_URL: "redis://127.0.0.1:6379",
+    CORS_ORIGINS: "http://localhost:5173",
+    SESSION_COOKIE_NAME: "7chat_session",
+    SESSION_TTL_SECONDS: 3600,
+    COOKIE_SECURE: "auto",
+    AUTH_RATE_LIMIT_MAX: 20,
+    AUTH_RATE_LIMIT_WINDOW_SECONDS: 60,
+    ARGON2_MEMORY_KIB: 19456,
+    ARGON2_TIME_COST: 2,
+    ARGON2_PARALLELISM: 1,
+    TRUST_PROXY: false,
+    ENABLE_SWAGGER: undefined,
+    ...overrides,
+  };
+}
+
+describe("session cookies", () => {
+  it("is httpOnly and not Secure in local development", () => {
+    const options = sessionCookieOptions(env());
+    expect(options.httpOnly).toBe(true);
+    expect(options.secure).toBe(false);
+    expect(options.sameSite).toBe("lax");
+    expect(options.path).toBe("/");
+  });
+
+  it("sets Secure in production when COOKIE_SECURE is auto", () => {
+    expect(sessionCookieOptions(env({ NODE_ENV: "production" })).secure).toBe(true);
+  });
+});

@@ -1,0 +1,34 @@
+{
+  "name": "7chat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "7Chat — Seven Labs real-time communications platform",
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:packages": "pnpm -r --filter \"./packages/*\" build",
+    "build": "pnpm build:packages && pnpm --filter @7chat/api exec prisma generate && pnpm -r --filter \"./apps/*\" --if-present build",
+    "dev": "pnpm build:packages && pnpm --filter @7chat/api exec prisma generate && pnpm --parallel --filter @7chat/api --filter @7chat/web dev",
+    "typecheck": "pnpm build:packages && pnpm --filter @7chat/api exec prisma generate && pnpm -r --if-present typecheck",
+    "test": "pnpm build:packages && pnpm --filter @7chat/api exec prisma generate && pnpm -r --if-present test",
+    "test:unit": "pnpm --filter @7chat/config --filter @7chat/validation --filter @7chat/permissions --filter @7chat/sdk test && pnpm --filter @7chat/api exec prisma generate && pnpm --filter @7chat/api test:unit",
+    "db:generate": "pnpm --filter @7chat/api exec prisma generate",
+    "db:migrate": "pnpm --filter @7chat/api exec prisma migrate deploy"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "typescript": "^5.9.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "@swc/core",
+      "argon2",
+      "esbuild",
+      "prisma"
+    ]
+  }
+}

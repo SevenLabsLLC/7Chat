@@ -1,0 +1,96 @@
+name: 7chat
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-7chat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-7chat}
+      POSTGRES_DB: ${POSTGRES_DB:-7chat}
+    ports:
+      - "5432:5432"
+    volumes:
+      - 7chat_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - 7chat_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    environment:
+      NODE_ENV: development
+      API_HOST: 0.0.0.0
+      API_PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-7chat}:${POSTGRES_PASSWORD:-7chat}@postgres:5432/${POSTGRES_DB:-7chat}
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      COOKIE_SECURE: "false"
+      TRUST_PROXY: "true"
+      ENABLE_SWAGGER: "true"
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "infrastructure/scripts/api-healthcheck.mjs"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    ports:
+      - "5173:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5173/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  livekit:
+    profiles: ["realtime"]
+    image: alpine:3.20
+    command: ["echo", "LiveKit is planned and is not implemented in Milestone 1."]
+    restart: "no"
+
+  turn:
+    profiles: ["turn"]
+    image: alpine:3.20
+    command: ["echo", "TURN is planned and is not implemented in Milestone 1."]
+    restart: "no"
+
+  monitoring:
+    profiles: ["observability"]
+    image: alpine:3.20
+    command: ["echo", "Grafana and Prometheus are planned and are not implemented in Milestone 1."]
+    restart: "no"
+
+volumes:
+  7chat_postgres:
+  7chat_redis:

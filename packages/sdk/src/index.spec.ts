@@ -1,0 +1,39 @@
+import { describe, expect, it, vi } from "vitest";
+import { ApiError, SevenChatClient } from "./index";
+
+describe("SevenChatClient", () => {
+  it("posts login with cookies and an optional bearer token", async () => {
+    const fetchImpl = vi.fn(async () => {
+      return new Response(JSON.stringify({ user: { id: "u1" }, sessionToken: "tok", expiresAt: "soon" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+    const client = new SevenChatClient({
+      baseUrl: "http://api.test/",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      getSessionToken: () => "native-token",
+    });
+
+    await client.login({ identifier: "ada", password: "analytical1" });
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api.test/api/v1/auth/login");
+    expect(init.credentials).toBe("include");
+    expect(init.method).toBe("POST");
+    const headers = new Headers(init.headers);
+    expect(headers.get("authorization")).toBe("Bearer native-token");
+    expect(headers.get("content-type")).toBe("application/json");
+  });
+
+  it("raises ApiError on a failed response", async () => {
+    const fetchImpl = vi.fn(async () => {
+      return new Response(JSON.stringify({ message: "Invalid email/username or password" }), { status: 401 });
+    });
+    const client = new SevenChatClient({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await expect(client.me()).rejects.toBeInstanceOf(ApiError);
+  });
+});
