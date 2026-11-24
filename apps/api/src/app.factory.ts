@@ -7,6 +7,7 @@ import helmet from "helmet";
 import { parseCorsOrigins, resolveSwaggerEnabled, type ApiEnv } from "@7chat/config";
 import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/http-exception.filter";
+import { RealtimeGateway, socketServer } from "./realtime/realtime.gateway";
 
 export async function createApp(env: ApiEnv): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule.register(env), {
@@ -49,15 +50,18 @@ export async function createApp(env: ApiEnv): Promise<INestApplication> {
     const config = new DocumentBuilder()
       .setTitle("7Chat API")
       .setDescription(
-        "Milestone 1 covers health and authentication. Email verification, password reset, TOTP, and WebAuthn routes return 501. Messaging is not implemented.",
+        "7Chat HTTP API. Milestone 2 adds profiles, friends, communities, permissions, text messages, and read state. Socket.IO is served by this process at /socket.io. Email verification, password reset, TOTP, WebAuthn, and object-storage upload return 501. Messages are not end-to-end encrypted.",
       )
-      .setVersion("0.1.0")
+      .setVersion("0.2.0")
       .addBearerAuth()
       .addCookieAuth(env.SESSION_COOKIE_NAME)
       .build();
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup("api/docs", app, document);
   }
+
+  const gateway = app.get(RealtimeGateway);
+  gateway.attach(socketServer(app.getHttpServer(), parseCorsOrigins(env.CORS_ORIGINS)));
 
   return app;
 }

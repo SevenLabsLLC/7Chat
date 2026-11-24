@@ -9,6 +9,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   private readonly client: Redis;
   private readonly memory = new MemoryRateLimitStore();
+  private readonly kv = new Map<string, { value: string; expiresAt: number }>();
   private connected = false;
 
   constructor(@Inject(API_ENV) private readonly env: ApiEnv) {
@@ -54,6 +55,51 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       this.connected = false;
       return false;
     }
+  }
+
+  async get(key: string): Promise<string | null> {
+    if (this.connected) {
+      try {
+        return await this.client.get(key);
+      } catch {
+        this.connected = false;
+        this.logger.warn("Redis read failed. Using process-local presence state.");
+      }
+    }
+    return this.memoryGet(key);
+  }
+
+  async set(key: string, value: string, ttlSec: number): Promise<void> {
+    if (this.connected) {
+      try {
+        await this.client.set(key, value, "EX", ttlSec);
+        return;
+      } catch {
+        this.connected = false;
+        this.logger.warn("Redis write failed. Using process-local presence state.");
+      }
+    }
+    this.kv.set(key, { value, expiresAt: Date.now() + ttlSec * 1000 });
+  }
+
+  async del(key: string): Promise<void> {
+    this.kv.delete(key);
+    if (!this.connected) return;
+    try {
+      await this.client.del(key);
+    } catch {
+      this.connected = false;
+    }
+  }
+
+  private memoryGet(key: string): string | null {
+    const row = this.kv.get(key);
+    if (!row) return null;
+    if (row.expiresAt <= Date.now()) {
+      this.kv.delete(key);
+      return null;
+    }
+    return row.value;
   }
 
   async hit(key: string, limit: number, windowSec: number): Promise<RateLimitResult> {

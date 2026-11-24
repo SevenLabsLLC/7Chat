@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — Milestone 2 communities and text
+
+- Profiles, friends, communities, roles, channel overrides, text channels, direct messages, and group conversations.
+- Cursor pagination, mention rows, replies, edits, deletes, read state, and unread counts.
+- Socket.IO on the API process: session handshake, message events, typing, and Redis presence with a short reconnect grace. `apps/gateway` stays a stub.
+- Web shell that reads and writes those resources. Markdown is stored as source and escaped before render.
+- Avatar and banner upload is not implemented. Messages are not end-to-end encrypted.
+
 ## 0.1.0 — Milestone 1 foundation
 
 - pnpm monorepo with web, API, gateway scaffold, worker scaffold, admin placeholder, and Android README.

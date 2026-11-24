@@ -4,25 +4,25 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { api } from "@/lib/api";
-import { HomePage } from "@/pages/HomePage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { SignInPage } from "@/pages/SignInPage";
+import { Workspace } from "@/pages/Workspace";
 import { useSession } from "@/stores/session";
 
 export function App() {
   return (
     <SessionGate>
       <Routes>
-        <Route
-          path="/"
-          element={
-            <RequireAuth>
-              <HomePage />
-            </RequireAuth>
-          }
-        />
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/discover" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/profile" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/invite/:code" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/dm/:conversationId" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/c/:communityId" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/c/:communityId/settings" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/c/:communityId/channels/:channelId" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </SessionGate>

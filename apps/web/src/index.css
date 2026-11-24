@@ -25,3 +25,28 @@
     border-color: hsl(var(--border));
   }
 }
+
+.message-body a {
+  color: hsl(var(--accent));
+  text-decoration: underline;
+}
+
+.message-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: hsl(var(--surface-2));
+  border-radius: 0.25rem;
+  padding: 0 0.2em;
+}
+
+.message-body pre {
+  overflow-x: auto;
+  background: hsl(var(--surface-2));
+  border-radius: 0.4rem;
+  padding: 0.6rem;
+}
+
+.message-body blockquote {
+  border-left: 2px solid hsl(var(--accent));
+  margin: 0.25rem 0;
+  padding-left: 0.6rem;
+}

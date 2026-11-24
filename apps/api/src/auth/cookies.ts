@@ -25,6 +25,19 @@ export function clearSessionCookie(res: Response, env: ApiEnv): void {
   });
 }
 
+export function tokenFromCookieHeader(header: string | undefined, cookieName: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator === -1) continue;
+    const name = part.slice(0, separator).trim();
+    if (name !== cookieName) continue;
+    const value = decodeURIComponent(part.slice(separator + 1).trim());
+    return value.length > 0 ? value : null;
+  }
+  return null;
+}
+
 export function readSessionToken(req: Request, cookieName: string): string | null {
   const header = req.header("authorization");
   if (header?.toLowerCase().startsWith("bearer ")) {

@@ -7,6 +7,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   constructor(private readonly env: ApiEnv) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
+    if (host.getType() !== "http") return;
     const response = host.switchToHttp().getResponse<Response>();
 
     if (exception instanceof HttpException) {

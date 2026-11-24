@@ -2,23 +2,25 @@
 
 Read this before changing 7Chat. The product name is 7Chat. Do not copy another chat product's branding, assets, or source.
 
-## Milestone 1 is the whole product right now
+## What the product is right now
 
-Implemented and tested when CI is green:
+Implemented when the tests are green:
 
 - Account register, login, logout, and `GET /api/v1/auth/me`
 - Argon2id hashes, httpOnly cookie sessions, bearer token for the same session
-- Zod validation, CORS allowlist, auth rate limit
-- Permission bit helper and `PermissionsGuard` (no roles grant bits yet)
-- Web sign-in, register, and empty shell
+- Profiles, friends, communities, roles, channel overrides, text, direct messages, and group conversations
+- Socket.IO in `apps/api`, authenticated with the same session. Presence in Redis
+- Zod validation, CORS allowlist, auth and message rate limits
+- Web rail, channels, messages, friends, and direct messages
 
 Not implemented, even if a file or route exists:
 
 - Email verification, password reset, TOTP, WebAuthn (schema, interfaces, HTTP 501)
-- Socket.IO (`apps/gateway` prints a status and exits)
+- Object storage upload (`POST /api/v1/users/me/media` returns 501). Avatar and banner are URLs
+- A separate gateway process (`apps/gateway` prints a status and exits)
 - BullMQ (`apps/worker` prints a status and exits)
 - Admin UI, Android app, LiveKit, TURN, Grafana
-- Messages, communities, voice, moderation, bots
+- Attachments, reactions, threads, search, voice, moderation actions, bots
 - End-to-end encryption. Do not add copy that claims it
 
 If you add a feature, update [ROADMAP.md](ROADMAP.md) and [API.md](API.md) to match what a request actually does.

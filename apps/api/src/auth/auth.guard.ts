@@ -10,7 +10,11 @@ import { SessionService } from "./session.service";
 
 export interface AuthenticatedRequest extends Request {
   user?: PublicUser;
-  /** Server-assigned permission bits. Milestone 1 leaves this at 0. Clients cannot set it. */
+  /**
+   * Global permission bits. Milestone 2 leaves this at 0.
+   * Community and channel routes resolve roles in AccessService instead.
+   * Clients cannot set it.
+   */
   permissions?: bigint;
   sessionToken?: string;
 }

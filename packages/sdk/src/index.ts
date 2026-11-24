@@ -1,5 +1,35 @@
-import type { ApiErrorBody, AuthSession, PublicUser } from "@7chat/types";
-import type { LoginInput, RegisterInput } from "@7chat/validation";
+import type {
+  ApiErrorBody,
+  AuthSession,
+  CommunityDetail,
+  CommunitySummary,
+  ConversationDetail,
+  ConversationSummary,
+  FriendList,
+  InviteSummary,
+  MemberSummary,
+  MessagePage,
+  MessageView,
+  PublicProfile,
+  PublicUser,
+  RoleSummary,
+} from "@7chat/types";
+import type {
+  AssignRolesInput,
+  CreateChannelInput,
+  CreateCommunityInput,
+  CreateConversationInput,
+  CreateInviteInput,
+  CreateMessageInput,
+  LoginInput,
+  RegisterInput,
+  ReplaceOverridesInput,
+  RoleBodyInput,
+  UpdateChannelInput,
+  UpdateCommunityInput,
+  UpdateProfileInput,
+  UpdateRoleInput,
+} from "@7chat/validation";
 
 export interface SevenChatClientOptions {
   /** Origin of the API, without a trailing path. Empty uses same-origin relative URLs. */
@@ -46,13 +76,224 @@ export class SevenChatClient {
     return this.request<{ user: PublicUser }>("/api/v1/auth/me");
   }
 
+  updateProfile(input: UpdateProfileInput): Promise<PublicUser> {
+    return this.request<PublicUser>("/api/v1/users/me", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  profile(username: string): Promise<PublicProfile> {
+    return this.request<PublicProfile>(`/api/v1/users/${encodeURIComponent(username)}`);
+  }
+
+  friends(): Promise<FriendList> {
+    return this.request<FriendList>("/api/v1/friends");
+  }
+
+  requestFriend(username: string): Promise<{ status: "pending" | "accepted"; requestId: string }> {
+    return this.request("/api/v1/friends/requests", {
+      method: "POST",
+      body: JSON.stringify({ username }),
+    });
+  }
+
+  acceptFriend(requestId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/friends/requests/${requestId}/accept`, { method: "POST" });
+  }
+
+  declineFriend(requestId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/friends/requests/${requestId}/decline`, { method: "POST" });
+  }
+
+  cancelFriend(requestId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/friends/requests/${requestId}`, { method: "DELETE" });
+  }
+
+  removeFriend(userId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/friends/${userId}`, { method: "DELETE" });
+  }
+
+  blockUser(username: string): Promise<{ ok: true }> {
+    return this.request("/api/v1/friends/blocks", {
+      method: "POST",
+      body: JSON.stringify({ username }),
+    });
+  }
+
+  unblockUser(userId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/friends/blocks/${userId}`, { method: "DELETE" });
+  }
+
+  mutualFriends(username: string): Promise<{ users: PublicProfile[] }> {
+    return this.request(`/api/v1/friends/mutual/${encodeURIComponent(username)}`);
+  }
+
+  communities(): Promise<{ communities: CommunitySummary[] }> {
+    return this.request("/api/v1/communities");
+  }
+
+  discoverCommunities(): Promise<{ communities: CommunitySummary[] }> {
+    return this.request("/api/v1/communities/discover");
+  }
+
+  createCommunity(input: CreateCommunityInput): Promise<CommunityDetail> {
+    return this.request("/api/v1/communities", { method: "POST", body: JSON.stringify(input) });
+  }
+
+  community(id: string): Promise<CommunityDetail> {
+    return this.request(`/api/v1/communities/${id}`);
+  }
+
+  updateCommunity(id: string, input: UpdateCommunityInput): Promise<CommunityDetail> {
+    return this.request(`/api/v1/communities/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+  }
+
+  deleteCommunity(id: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${id}`, { method: "DELETE" });
+  }
+
+  joinCommunity(id: string): Promise<CommunityDetail> {
+    return this.request(`/api/v1/communities/${id}/join`, { method: "POST" });
+  }
+
+  leaveCommunity(id: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${id}/leave`, { method: "POST" });
+  }
+
+  joinInvite(code: string): Promise<CommunityDetail> {
+    return this.request(`/api/v1/invites/${encodeURIComponent(code)}/join`, { method: "POST" });
+  }
+
+  members(communityId: string): Promise<{ members: MemberSummary[] }> {
+    return this.request(`/api/v1/communities/${communityId}/members`);
+  }
+
+  assignRoles(communityId: string, userId: string, input: AssignRolesInput): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/members/${userId}/roles`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  }
+
+  createCategory(communityId: string, name: string) {
+    return this.request<{ id: string; name: string; position: number }>(
+      `/api/v1/communities/${communityId}/categories`,
+      { method: "POST", body: JSON.stringify({ name }) },
+    );
+  }
+
+  createChannel(communityId: string, input: CreateChannelInput) {
+    return this.request<{ id: string; conversationId: string }>(`/api/v1/communities/${communityId}/channels`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  updateChannel(communityId: string, channelId: string, input: UpdateChannelInput): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/channels/${channelId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  roles(communityId: string): Promise<{ roles: RoleSummary[] }> {
+    return this.request(`/api/v1/communities/${communityId}/roles`);
+  }
+
+  createRole(communityId: string, input: RoleBodyInput): Promise<RoleSummary> {
+    return this.request(`/api/v1/communities/${communityId}/roles`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  updateRole(communityId: string, roleId: string, input: UpdateRoleInput): Promise<RoleSummary> {
+    return this.request(`/api/v1/communities/${communityId}/roles/${roleId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  deleteRole(communityId: string, roleId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/roles/${roleId}`, { method: "DELETE" });
+  }
+
+  invites(communityId: string): Promise<{ invites: InviteSummary[] }> {
+    return this.request(`/api/v1/communities/${communityId}/invites`);
+  }
+
+  createInvite(communityId: string, input: CreateInviteInput = {}): Promise<InviteSummary> {
+    return this.request(`/api/v1/communities/${communityId}/invites`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  revokeInvite(communityId: string, inviteId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/invites/${inviteId}`, { method: "DELETE" });
+  }
+
+  replaceOverrides(communityId: string, channelId: string, input: ReplaceOverridesInput): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/channels/${channelId}/overrides`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  }
+
+  conversations(): Promise<{ conversations: ConversationSummary[] }> {
+    return this.request("/api/v1/conversations");
+  }
+
+  openConversation(input: CreateConversationInput): Promise<ConversationDetail> {
+    return this.request("/api/v1/conversations", { method: "POST", body: JSON.stringify(input) });
+  }
+
+  conversation(id: string): Promise<ConversationDetail> {
+    return this.request(`/api/v1/conversations/${id}`);
+  }
+
+  messages(id: string, query: { cursor?: string; limit?: number } = {}): Promise<MessagePage> {
+    const params = new URLSearchParams();
+    if (query.cursor) params.set("cursor", query.cursor);
+    if (query.limit) params.set("limit", String(query.limit));
+    const queryString = params.toString();
+    const suffix = queryString ? `?${queryString}` : "";
+    return this.request(`/api/v1/conversations/${id}/messages${suffix}`);
+  }
+
+  sendMessage(id: string, input: CreateMessageInput): Promise<MessageView> {
+    return this.request(`/api/v1/conversations/${id}/messages`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  editMessage(id: string, messageId: string, content: string): Promise<MessageView> {
+    return this.request(`/api/v1/conversations/${id}/messages/${messageId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  deleteMessage(id: string, messageId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/conversations/${id}/messages/${messageId}`, { method: "DELETE" });
+  }
+
+  markRead(id: string, messageId?: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/conversations/${id}/read`, {
+      method: "POST",
+      body: JSON.stringify(messageId ? { messageId } : {}),
+    });
+  }
+
   private resolve(path: string): string {
     const base = this.options.baseUrl?.replace(/\/$/, "") ?? "";
     if (!base) return path;
     return `${base}${path}`;
   }
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async request<T = any>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
     if (init.body && !headers.has("content-type")) {
       headers.set("content-type", "application/json");

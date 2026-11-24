@@ -12,6 +12,7 @@ export default defineConfig({
     alias: [
       { find: "@", replacement: path.resolve(root, "src") },
       { find: "@7chat/sdk", replacement: path.join(packages, "sdk/src/index.ts") },
+      { find: "@7chat/permissions", replacement: path.join(packages, "permissions/src/index.ts") },
       { find: "@7chat/validation", replacement: path.join(packages, "validation/src/index.ts") },
       { find: "@7chat/types", replacement: path.join(packages, "types/src/index.ts") },
       { find: "@7chat/ui/tokens.css", replacement: path.join(packages, "ui/src/tokens.css") },
@@ -25,6 +26,11 @@ export default defineConfig({
       "/api": {
         target: process.env.API_PROXY_TARGET ?? "http://127.0.0.1:3001",
         changeOrigin: true,
+      },
+      "/socket.io": {
+        target: process.env.API_PROXY_TARGET ?? "http://127.0.0.1:3001",
+        changeOrigin: true,
+        ws: true,
       },
     },
   },

@@ -63,6 +63,8 @@ Requires the cookie or bearer token. `200` `{ "user": { ... } }`. `401` if the s
 
 The JSON body includes `sessionToken` so a non-browser client can store it. The web app ignores that field and uses the cookie.
 
+`user` also includes `bio`, `status` (the saved preference: `online`, `idle`, `dnd`, or `offline`), `customStatus`, `pronouns`, `accentColor`, `avatarUrl`, and `bannerUrl`. `status` here is the preference, not live presence. Live presence is `status` on a public profile.
+
 ## Auth that returns 501
 
 These routes are registered so the contract is visible. They do not send email, change passwords, or store TOTP or WebAuthn credentials.
@@ -80,6 +82,89 @@ Response: `501` with a message that the feature is not implemented in Milestone 
 
 Auth routes, including the 501s, share a per-IP limit (`AUTH_RATE_LIMIT_MAX` per `AUTH_RATE_LIMIT_WINDOW_SECONDS`, default 20 per 60 seconds). Responses include `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 
-## Not in this API
+## Profiles
 
-Messages, communities, channels, voice, bots, and admin actions. There is no encryption API.
+`PATCH /api/v1/users/me` updates any of `displayName`, `bio`, `status`, `customStatus`, `pronouns`, `accentColor`, `avatarUrl`, `bannerUrl`. URLs must be `http` or `https`.
+
+`GET /api/v1/users/:username` returns a public profile. `status` is the live presence value. `preference` is the saved status. Email is not included.
+
+`POST /api/v1/users/me/media` returns `501`. Object storage upload is not implemented. Set `avatarUrl` or `bannerUrl` instead.
+
+## Friends
+
+`GET /api/v1/friends` returns `friends`, `incoming`, `outgoing`, and `blocked`.
+
+- `POST /api/v1/friends/requests` with `{ "username" }`. A reverse pending request is accepted instead of creating a second row.
+- `POST /api/v1/friends/requests/:id/accept`
+- `POST /api/v1/friends/requests/:id/decline`
+- `DELETE /api/v1/friends/requests/:id` cancels a request you sent
+- `DELETE /api/v1/friends/:id` removes a friend. `:id` is the other user's id
+- `POST /api/v1/friends/blocks` with `{ "username" }`
+- `DELETE /api/v1/friends/blocks/:id` removes a block you created
+- `GET /api/v1/friends/mutual/:username` lists friends of both people
+
+A block in either direction rejects a new request and a direct message.
+
+## Communities
+
+`GET /api/v1/communities` lists communities the caller has joined.
+
+`GET /api/v1/communities/discover` lists up to 50 public communities.
+
+`POST /api/v1/communities` with `name`, optional `description`, `visibility` (`public` or `private`), `iconUrl`, `bannerUrl`. The caller is stored as `ownerId`, joined as a member, and given a default `Members` role (`ViewCommunity`, `ViewChannel`, `SendMessages`) plus a `general` text channel. The response is the community detail, including `permissions` as names.
+
+`GET /api/v1/communities/:id` returns the community, categories, and channels the caller can view, plus unread counts. A private channel is omitted. Non-members get 403.
+
+`PATCH /api/v1/communities/:id` requires `ManageCommunity`. `DELETE /api/v1/communities/:id` is owner-only.
+
+`POST /api/v1/communities/:id/join` joins a public community. Private communities require `POST /api/v1/invites/:code/join`.
+
+`POST /api/v1/communities/:id/leave` removes the member. The owner gets 409.
+
+`GET /api/v1/communities/:id/members` returns members with live presence.
+
+Categories: `POST /api/v1/communities/:id/categories` with `{ "name" }`, `PATCH` and `DELETE` on `.../categories/:categoryId`. These require `ManageChannels`.
+
+Channels: `POST /api/v1/communities/:id/channels` with `name`, optional `topic`, `categoryId`, and `private`. `private: true` writes a channel override that denies `ViewChannel` and `SendMessages` for the default role. `PATCH` and `DELETE` use `.../channels/:channelId`.
+
+`PUT /api/v1/communities/:id/channels/:channelId/overrides` replaces overrides. Each item is `{ targetType: "role" | "member", targetId, allow: string[], deny: string[] }`. This requires `ManageChannels`. A non-owner cannot grant a permission they do not hold, and cannot grant `Administrator`.
+
+Roles: `GET` and `POST /api/v1/communities/:id/roles`, `PATCH` and `DELETE .../roles/:roleId`. Creating or editing requires `ManageRoles`. The default role cannot be deleted. `PUT /api/v1/communities/:id/members/:userId/roles` with `{ "roleIds" }` replaces custom role assignments.
+
+Invites: `POST /api/v1/communities/:id/invites` with optional `maxUses` and `expiresInSeconds`, `GET` the active list, `DELETE .../invites/:inviteId` revokes. These require `CreateInvite`, which the owner has and the default role does not.
+
+Permission names: `ViewCommunity`, `SendMessages`, `ManageChannels`, `ManageCommunity`, `ManageRoles`, `ModerateMembers`, `Administrator`, `ViewChannel`, `CreateInvite`.
+
+## Messages
+
+Direct messages, group conversations, and text channels share one message table.
+
+`GET /api/v1/conversations` lists the caller's direct and group conversations with unread counts. Channel history is loaded from the channel's `conversationId`.
+
+`POST /api/v1/conversations` with `{ "kind": "dm", "username" }` or `{ "kind": "group", "usernames": ["a", "b"], "name": "optional" }`. A group needs two other people. A block prevents the direct message and prevents the creator from adding a blocked person.
+
+`GET /api/v1/conversations/:id` returns `canSend`.
+
+`GET /api/v1/conversations/:id/messages?cursor=&limit=` returns a page of up to `limit` messages (default 50, max 100), oldest first inside the page. `nextCursor` is the id to pass to load older messages, or null. The cursor message itself is not repeated.
+
+`POST /api/v1/conversations/:id/messages` with `{ "content", "replyToId": null }`. Content is 1–4000 characters of markdown source. The response returns that source, not HTML. `@username` mentions that match an account are stored and returned on `mentions`. Sends are rate limited.
+
+`PATCH /api/v1/conversations/:id/messages/:messageId` edits your own message. `DELETE` soft-deletes it. The API then returns `content: null` and `deleted: true`. The channel owner can delete someone else's message.
+
+`POST /api/v1/conversations/:id/read` with optional `{ "messageId" }` moves the read cursor. Unread counts are messages from other people after that cursor.
+
+A caller who is not a member of a direct or group conversation gets 403. A caller who cannot view a channel gets 403, including a member of the community who lacks `ViewChannel`.
+
+## Socket.IO
+
+Path: `/socket.io` on the API origin. The web dev server and the Compose web image proxy that path.
+
+The handshake must carry the session cookie or `auth.token` / `Authorization: Bearer`. Otherwise the connection fails with `Authentication required`.
+
+Client events: `community:join` `{ communityId }`, `conversation:join` and `conversation:leave` `{ conversationId }`, `typing:start` `{ conversationId }`, `presence:ping`.
+
+Server events: `ready` `{ userId }`, `message:create` and `message:update` `{ message }`, `message:delete` `{ conversationId, messageId }`, `typing` `{ conversationId, userId, displayName, active }`, `presence` `{ userId, status, customStatus }`, `realtime:error` `{ message }`.
+
+## Still not in this API
+
+Voice, bots, admin actions, attachments, and an encryption API. Message bodies are plaintext in Postgres.

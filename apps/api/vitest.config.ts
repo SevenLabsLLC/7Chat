@@ -23,6 +23,7 @@ export default defineConfig({
       COOKIE_SECURE: "false",
       ENABLE_SWAGGER: "false",
       AUTH_RATE_LIMIT_MAX: "1000",
+      MESSAGE_RATE_LIMIT_MAX: "500",
       CORS_ORIGINS: "http://localhost:5173,http://127.0.0.1:5173",
     },
   },
