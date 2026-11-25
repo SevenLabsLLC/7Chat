@@ -1,6 +1,6 @@
 # Architecture
 
-7Chat is a modular monolith. Accounts, communities, messages, and Socket.IO live in `apps/api`. `apps/gateway` is still a separate package, and Milestone 2 does not start a socket server there.
+7Chat is a modular monolith. Accounts, communities, messages, attachments, search, and Socket.IO live in `apps/api`. `apps/gateway` is still a separate package and does not start a socket server.
 
 ## Package manager
 
@@ -17,22 +17,24 @@ pnpm is the better fit for a long-lived monorepo:
 
 | Process | Now | Later |
 | --- | --- | --- |
-| `apps/api` | NestJS HTTP API and Socket.IO. Auth, communities, messages, presence | A dedicated fanout process only if this process should stop holding sockets |
-| `apps/web` | Vite React UI for communities, text, friends, and direct messages | Voice and the other later clients |
+| `apps/api` | NestJS HTTP API and Socket.IO. Auth, communities, messages, attachments, search, notifications, forums, polls, bookmarks, presence | A dedicated fanout process only if this process should stop holding sockets |
+| `apps/web` | Vite React UI for communities, text, forums, friends, and direct messages | Voice and the other later clients |
 | `apps/gateway` | Exits after printing that realtime lives in the API | Optional Socket.IO fanout process. Not started |
 | `apps/worker` | Exits after printing scaffold status | BullMQ consumers. Not started |
 | `apps/admin` | No application code | Staff UI |
 | `apps/android` | README only | Bearer-token client |
 
-PostgreSQL is the system of record. Redis holds auth and message rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
+PostgreSQL is the system of record, including attachment metadata and the message search vector. Redis holds auth, message, upload, and search rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
 
-## Realtime in Milestone 2
+Uploaded bytes go to `UPLOAD_DIR` when `STORAGE_DRIVER=local`. `STORAGE_DRIVER=s3` uses the AWS SDK against `S3_BUCKET`. Message search is a Postgres `tsvector` and `plainto_tsquery`. Meilisearch is not part of this process.
+
+## Realtime
 
 Socket.IO is attached to the API HTTP server at `/socket.io`. The handshake accepts the same session as HTTP: `Authorization: Bearer` wins, then the `7chat_session` cookie. A missing or revoked session is rejected before the connection is established. The web app does not put the session token in `localStorage`. In development, Vite proxies `/api` and `/socket.io` so the cookie stays first-party.
 
-Message sends stay on HTTP, where Zod, the channel permission check, and the send rate limit run. The API then emits `message:create`, `message:update`, and `message:delete` to the community room or, for a direct or group conversation, to each member's user room. Typing is emitted only to sockets that joined that conversation after a write check. Presence is a Redis record updated when a socket connects, disconnects, or heartbeats. The displayed status stays up for 20 seconds after the last socket drops.
+Message sends stay on HTTP, where Zod, the channel permission check, and the send rate limit run. The API then emits `message:create`, `message:update`, and `message:delete` to the community room or, for a direct or group conversation, to each member's user room. Reactions, poll counts, thread replies, and in-app notifications use the same rooms. Typing is emitted only to sockets that joined that conversation after a write check. Presence is a Redis record updated when a socket connects, disconnects, or heartbeats. The displayed status stays up for 20 seconds after the last socket drops.
 
-`apps/gateway` is still a stub. The architecture kept that package so a later deployment can move fanout off the request process without rewriting clients. Milestone 2 does not do that split: a second process would need its own copy of session lookup and permission checks before it could safely emit, and the product is still one API instance. The stub prints that reason and exits.
+`apps/gateway` is still a stub. The architecture kept that package so a later deployment can move fanout off the request process without rewriting clients. That split is not done: a second process would need its own copy of session lookup and permission checks before it could safely emit, and the product is still one API instance. The stub prints that reason and exits.
 
 ## Shared packages
 

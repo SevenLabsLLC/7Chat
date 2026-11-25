@@ -1,0 +1,193 @@
+import type { ForumPostView } from "@7chat/types";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { MarkdownBody } from "@/components/messages/MarkdownBody";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api";
+import { errorText } from "@/lib/errors";
+
+export function ForumPane({ channelId, title, subtitle }: { channelId: string; title: string; subtitle?: string }) {
+  const [postId, setPostId] = useState<string | null>(null);
+  if (postId) {
+    return <ForumPost channelId={channelId} postId={postId} onBack={() => setPostId(null)} />;
+  }
+  return <ForumList channelId={channelId} title={title} subtitle={subtitle} onOpen={setPostId} />;
+}
+
+function ForumList({
+  channelId,
+  title,
+  subtitle,
+  onOpen,
+}: {
+  channelId: string;
+  title: string;
+  subtitle?: string;
+  onOpen: (postId: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const posts = useQuery({ queryKey: ["forum", channelId], queryFn: () => api.forumPosts(channelId) });
+  const [titleDraft, setTitleDraft] = useState("");
+  const [body, setBody] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const post = await api.createForumPost(channelId, { title: titleDraft, content: body });
+      setTitleDraft("");
+      setBody("");
+      await queryClient.invalidateQueries({ queryKey: ["forum", channelId] });
+      onOpen(post.id);
+    } catch (caught) {
+      setError(errorText(caught, "The post was not created."));
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col">
+      <header className="border-b px-4 py-3">
+        <h1 className="text-base font-semibold">Forum · {title}</h1>
+        {subtitle ? <p className="text-xs text-muted">{subtitle}</p> : null}
+        <p className="mt-1 text-xs text-muted">Posts and replies stay in this forum. They are not channel messages.</p>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        {posts.isLoading ? <p className="text-sm text-muted">Loading posts…</p> : null}
+        {posts.isError ? (
+          <div>
+            <p className="text-sm text-danger">{errorText(posts.error, "Posts could not be loaded.")}</p>
+            <Button className="mt-3" type="button" variant="secondary" size="sm" onClick={() => void posts.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : null}
+        {posts.data && posts.data.posts.length === 0 ? <p className="text-sm text-muted">No posts yet.</p> : null}
+        <ul className="space-y-2">
+          {posts.data?.posts.map((post) => (
+            <li key={post.id}>
+              <button type="button" onClick={() => onOpen(post.id)} className="w-full rounded-md border px-3 py-2 text-left hover:bg-surface">
+                <PostSummary post={post} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <form onSubmit={(event) => void create(event)} className="border-t px-4 py-3">
+        <Input value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)} placeholder="Post title" aria-label="Post title" maxLength={120} required />
+        <textarea
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          rows={3}
+          maxLength={4000}
+          required
+          placeholder="Write the post"
+          aria-label="Post body"
+          className="mt-2 w-full resize-none rounded-md border bg-surface px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
+        <Button className="mt-2" type="submit" disabled={pending || titleDraft.trim().length === 0 || body.trim().length === 0}>
+          {pending ? "Posting…" : "Post"}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+function ForumPost({ channelId, postId, onBack }: { channelId: string; postId: string; onBack: () => void }) {
+  const queryClient = useQueryClient();
+  const post = useQuery({ queryKey: ["forum-post", channelId, postId], queryFn: () => api.forumPost(channelId, postId) });
+  const [reply, setReply] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      await api.replyForumPost(channelId, postId, { content: reply });
+      setReply("");
+      await queryClient.invalidateQueries({ queryKey: ["forum-post", channelId, postId] });
+      await queryClient.invalidateQueries({ queryKey: ["forum", channelId] });
+    } catch (caught) {
+      setError(errorText(caught, "The reply was not saved."));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col">
+      <header className="border-b px-4 py-3">
+        <button type="button" className="text-sm text-accent" onClick={onBack}>
+          Back to posts
+        </button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        {post.isLoading ? <p className="text-sm text-muted">Loading post…</p> : null}
+        {post.isError ? (
+          <div>
+            <p className="text-sm text-danger">{errorText(post.error, "This post could not be loaded.")}</p>
+            <Button className="mt-3" type="button" variant="secondary" size="sm" onClick={() => void post.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : null}
+        {post.data ? (
+          <article>
+            <h1 className="text-lg font-semibold">{post.data.title}</h1>
+            <p className="mt-1 text-xs text-muted">{post.data.author.displayName}</p>
+            <div className="mt-3">
+              <MarkdownBody source={post.data.content} />
+            </div>
+            <h2 className="mt-6 text-xs font-medium uppercase tracking-[0.16em] text-muted">Replies</h2>
+            {post.data.replies.length === 0 ? <p className="mt-2 text-sm text-muted">No replies yet.</p> : null}
+            <ul className="mt-2 space-y-3">
+              {post.data.replies.map((item) => (
+                <li key={item.id} className="rounded-md border px-3 py-2">
+                  <p className="text-sm font-medium" style={{ color: item.author.accentColor }}>
+                    {item.author.displayName}
+                  </p>
+                  <div className="mt-1">
+                    <MarkdownBody source={item.content} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </article>
+        ) : null}
+      </div>
+      <form onSubmit={(event) => void submit(event)} className="border-t px-4 py-3">
+        <textarea
+          value={reply}
+          onChange={(event) => setReply(event.target.value)}
+          rows={2}
+          maxLength={4000}
+          placeholder="Write a reply"
+          aria-label="Forum reply"
+          className="w-full resize-none rounded-md border bg-surface px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
+        <Button className="mt-2" type="submit" disabled={pending || reply.trim().length === 0}>
+          {pending ? "Replying…" : "Reply"}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+function PostSummary({ post }: { post: ForumPostView }) {
+  return (
+    <span className="block">
+      <span className="block text-sm font-medium">{post.title}</span>
+      <span className="mt-1 block text-xs text-muted">
+        {post.author.displayName} · {post.replyCount} {post.replyCount === 1 ? "reply" : "replies"}
+      </span>
+    </span>
+  );
+}

@@ -99,6 +99,7 @@ export interface ChannelSummary {
   name: string;
   topic: string;
   position: number;
+  type: "text" | "forum";
   conversationId: string;
   unreadCount: number;
   restricted: boolean;
@@ -150,6 +151,45 @@ export interface MessageReplyPreview {
   excerpt: string | null;
 }
 
+export interface AttachmentView {
+  id: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  /** Always "not_scanned". 7Chat does not run a malware scanner. */
+  scanStatus: "not_scanned";
+  url: string;
+}
+
+export interface ReactionSummary {
+  emoji: string;
+  count: number;
+  userIds: string[];
+}
+
+export interface PollOptionView {
+  id: string;
+  label: string;
+  count: number;
+}
+
+export interface PollView {
+  id: string;
+  question: string;
+  closed: boolean;
+  /** A voter may replace their single vote until the poll is closed. */
+  voteChangeAllowed: boolean;
+  options: PollOptionView[];
+  /** Set for the caller on HTTP responses. Live updates recompute this in the client. */
+  myOptionId: string | null;
+}
+
+export interface ThreadSummary {
+  id: string;
+  replyCount: number;
+  unreadCount: number;
+}
+
 export interface MessageView {
   id: string;
   conversationId: string;
@@ -158,6 +198,11 @@ export interface MessageView {
   deleted: boolean;
   replyTo: MessageReplyPreview | null;
   mentions: MessageMention[];
+  attachments: AttachmentView[];
+  reactions: ReactionSummary[];
+  poll: PollView | null;
+  thread: ThreadSummary | null;
+  bookmarked: boolean;
   createdAt: string;
   editedAt: string | null;
 }
@@ -169,11 +214,12 @@ export interface MessagePage {
 
 export interface ConversationDetail {
   id: string;
-  kind: "channel" | "dm" | "group";
+  kind: "channel" | "dm" | "group" | "thread";
   name: string | null;
   communityId: string | null;
   channelId: string | null;
   canSend: boolean;
+  muted: boolean;
   members: PublicProfile[];
   unreadCount: number;
 }
@@ -225,4 +271,88 @@ export interface RealtimePresenceEvent {
   userId: string;
   status: PresenceStatus;
   customStatus: string | null;
+}
+
+export interface ReactionUpdateEvent {
+  conversationId: string;
+  messageId: string;
+  reactions: ReactionSummary[];
+}
+
+export interface PollUpdateEvent {
+  conversationId: string;
+  messageId: string;
+  actorId: string;
+  optionId: string | null;
+  poll: Omit<PollView, "myOptionId">;
+}
+
+export interface ThreadUpdateEvent {
+  parentConversationId: string;
+  parentMessageId: string;
+  threadId: string;
+  replyCount: number;
+  authorId: string;
+}
+
+export interface SearchHit {
+  message: MessageView;
+  kind: "channel" | "dm" | "group" | "thread";
+  communityId: string | null;
+  channelId: string | null;
+  conversationId: string;
+}
+
+export interface NotificationView {
+  id: string;
+  kind: "mention" | "reply" | "friend_request";
+  title: string;
+  body: string;
+  actorId: string | null;
+  communityId: string | null;
+  channelId: string | null;
+  conversationId: string | null;
+  messageId: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreferenceView {
+  quietHoursStart: number | null;
+  quietHoursEnd: number | null;
+  quietHoursZone: string | null;
+  /** Quiet hours are stored and not applied. */
+  quietHoursEnforced: false;
+  email: "not_implemented";
+  browserPush: "not_implemented";
+}
+
+export interface ForumReplyView {
+  id: string;
+  content: string;
+  author: PublicProfile;
+  createdAt: string;
+}
+
+export interface ForumPostView {
+  id: string;
+  channelId: string;
+  title: string;
+  content: string;
+  author: PublicProfile;
+  createdAt: string;
+  replyCount: number;
+}
+
+export interface ForumPostDetail extends ForumPostView {
+  replies: ForumReplyView[];
+}
+
+export interface BookmarkListItem {
+  message: MessageView;
+  kind: "channel" | "dm" | "group" | "thread";
+  communityId: string | null;
+  channelId: string | null;
+  conversationId: string;
+  savedAt: string;
 }

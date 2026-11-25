@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { PublicUser } from "@7chat/types";
 import {
@@ -8,6 +8,7 @@ import {
   idParamSchema,
   markReadSchema,
   messageQuerySchema,
+  muteSchema,
   type CreateConversationInput,
   type CreateMessageInput,
   type MessageQuery,
@@ -82,6 +83,16 @@ export class MessagesController {
     @Param(new ZodValidationPipe(messageParams)) params: { id: string; messageId: string },
   ) {
     return this.messages.remove(user.id, params.id, params.messageId);
+  }
+
+  @Put(":id/mute")
+  @ApiOperation({ summary: "Mute or unmute mention and reply notifications for this conversation" })
+  mute(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(muteSchema)) body: { muted: boolean },
+  ) {
+    return this.messages.setMuted(user.id, params.id, body.muted);
   }
 
   @Post(":id/read")

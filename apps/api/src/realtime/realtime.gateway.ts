@@ -1,6 +1,13 @@
 import { HttpException, Inject, Injectable, OnModuleDestroy } from "@nestjs/common";
 import type { ApiEnv } from "@7chat/config";
-import type { MessageView, RealtimePresenceEvent } from "@7chat/types";
+import type {
+  MessageView,
+  NotificationView,
+  PollUpdateEvent,
+  ReactionUpdateEvent,
+  RealtimePresenceEvent,
+  ThreadUpdateEvent,
+} from "@7chat/types";
 import { Permission } from "@7chat/permissions";
 import { socketCommunitySchema, socketConversationSchema } from "@7chat/validation";
 import { Server, type Socket } from "socket.io";
@@ -69,6 +76,22 @@ export class RealtimeGateway implements OnModuleDestroy {
 
   messageDeleted(conversationId: string, messageId: string, audience: Audience): void {
     this.emitMessage("message:delete", { conversationId, messageId }, conversationId, audience);
+  }
+
+  reactionUpdated(event: ReactionUpdateEvent, audience: Audience): void {
+    this.emitMessage("reaction:update", event, event.conversationId, audience);
+  }
+
+  pollUpdated(event: PollUpdateEvent, audience: Audience): void {
+    this.emitMessage("poll:update", event, event.conversationId, audience);
+  }
+
+  threadUpdated(event: ThreadUpdateEvent, audience: Audience): void {
+    this.emitMessage("thread:update", event, event.parentConversationId, audience);
+  }
+
+  notificationCreated(userId: string, notification: NotificationView): void {
+    this.io?.to(`user:${userId}`).emit("notification:create", { notification });
   }
 
   async publishPresence(userId: string): Promise<void> {

@@ -121,6 +121,7 @@ export const createChannelSchema = z.object({
   topic: z.string().trim().max(200).optional(),
   categoryId: z.string().min(1).max(40).nullable().optional(),
   private: z.boolean().optional(),
+  type: z.enum(["text", "forum"]).optional(),
 });
 
 export const updateChannelSchema = z
@@ -174,10 +175,85 @@ export const replaceOverridesSchema = z.object({
 
 export const messageContentSchema = z.string().trim().min(1, "Message is empty").max(4000);
 
-export const createMessageSchema = z.object({
-  content: messageContentSchema,
-  replyToId: z.string().min(1).max(40).nullable().optional(),
+export const createMessageSchema = z
+  .object({
+    content: z.string().trim().max(4000).optional(),
+    replyToId: z.string().min(1).max(40).nullable().optional(),
+    attachmentIds: z.array(z.string().min(1).max(40)).max(4).optional(),
+  })
+  .refine((value) => (value.content ?? "").length > 0 || (value.attachmentIds?.length ?? 0) > 0, {
+    message: "Write a message or attach a file",
+  });
+
+export const emojiSchema = z
+  .string()
+  .trim()
+  .min(1, "Choose an emoji")
+  .max(32)
+  .refine(
+    (value) => !/[A-Za-z0-9\s<>]/.test(value) && /\p{Extended_Pictographic}/u.test(value),
+    "Use one emoji",
+  );
+
+export const reactionSchema = z.object({
+  emoji: emojiSchema,
 });
+
+export const createThreadSchema = z.object({
+  content: messageContentSchema,
+});
+
+export const muteSchema = z.object({
+  muted: z.boolean(),
+});
+
+export const createPollSchema = z.object({
+  question: messageContentSchema,
+  options: z.array(z.string().trim().min(1).max(80)).min(2).max(8),
+});
+
+export const castVoteSchema = z.object({
+  optionId: z.string().min(1).max(40),
+});
+
+export const bookmarkSchema = z.object({
+  messageId: z.string().min(1).max(40),
+});
+
+export const searchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(100),
+  scope: z.preprocess(
+    (value) => (value === "" || value === undefined ? undefined : value),
+    z.enum(["community", "dm"]).optional(),
+  ),
+  communityId: z.preprocess(
+    (value) => (value === "" || value === undefined ? undefined : value),
+    z.string().min(1).max(40).optional(),
+  ),
+  limit: z.preprocess(
+    (value) => (value === undefined || value === "" ? 20 : value),
+    z.coerce.number().int().min(1).max(25),
+  ),
+});
+
+export const createForumPostSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  content: messageContentSchema,
+});
+
+export const createForumReplySchema = z.object({
+  content: messageContentSchema,
+});
+
+export const notificationPreferenceSchema = z
+  .object({
+    quietHoursStart: z.number().int().min(0).max(24 * 60).nullable().optional(),
+    quietHoursEnd: z.number().int().min(0).max(24 * 60).nullable().optional(),
+    quietHoursZone: z.string().trim().min(1).max(64).nullable().optional(),
+  })
+  .refine((value) => Object.values(value).some((item) => item !== undefined), {
+    message: "No preference fields to update",
+  });
 
 export const editMessageSchema = z.object({
   content: messageContentSchema,
@@ -231,6 +307,16 @@ export type AssignRolesInput = z.infer<typeof assignRolesSchema>;
 export type ReplaceOverridesInput = z.infer<typeof replaceOverridesSchema>;
 export type CreateMessageInput = z.infer<typeof createMessageSchema>;
 export type EditMessageInput = z.infer<typeof editMessageSchema>;
+export type ReactionInput = z.infer<typeof reactionSchema>;
+export type CreateThreadInput = z.infer<typeof createThreadSchema>;
+export type MuteInput = z.infer<typeof muteSchema>;
+export type CreatePollInput = z.infer<typeof createPollSchema>;
+export type CastVoteInput = z.infer<typeof castVoteSchema>;
+export type BookmarkInput = z.infer<typeof bookmarkSchema>;
+export type SearchQuery = z.infer<typeof searchQuerySchema>;
+export type CreateForumPostInput = z.infer<typeof createForumPostSchema>;
+export type CreateForumReplyInput = z.infer<typeof createForumReplySchema>;
+export type NotificationPreferenceInput = z.infer<typeof notificationPreferenceSchema>;
 export type MessageQuery = z.infer<typeof messageQuerySchema>;
 export type MarkReadInput = z.infer<typeof markReadSchema>;
 export type CreateConversationInput = z.infer<typeof createConversationSchema>;

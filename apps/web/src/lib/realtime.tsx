@@ -1,8 +1,8 @@
-import type { MessageView, RealtimePresenceEvent, RealtimeTypingEvent } from "@7chat/types";
+import type { MessageView, PollUpdateEvent, ReactionUpdateEvent, RealtimePresenceEvent, RealtimeTypingEvent, ThreadUpdateEvent } from "@7chat/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { io, type Socket } from "socket.io-client";
-import { appendMessage, patchMessage, tombstoneMessage } from "@/lib/messages";
+import { appendMessage, patchMessage, patchPoll, patchReactions, patchThread, tombstoneMessage } from "@/lib/messages";
 import { useSession } from "@/stores/session";
 import { useLivePresence, useTyping } from "@/stores/presence";
 
@@ -54,6 +54,19 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     });
     next.on("message:delete", (payload: { conversationId: string; messageId: string }) => {
       tombstoneMessage(queryClient, payload.conversationId, payload.messageId);
+    });
+    next.on("reaction:update", (payload: ReactionUpdateEvent) => {
+      patchReactions(queryClient, payload.conversationId, payload.messageId, payload.reactions);
+    });
+    next.on("poll:update", (payload: PollUpdateEvent) => {
+      patchPoll(queryClient, payload, userId);
+    });
+    next.on("thread:update", (payload: ThreadUpdateEvent) => {
+      patchThread(queryClient, payload, userId);
+      void queryClient.invalidateQueries({ queryKey: ["threads"] });
+    });
+    next.on("notification:create", () => {
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
     });
     next.on("presence", (payload: RealtimePresenceEvent) => {
       setStatus(payload.userId, payload.status);

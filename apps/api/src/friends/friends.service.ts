@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import type { FriendList, FriendRequestSummary, PublicProfile } from "@7chat/types";
 import { Prisma } from "@prisma/client";
+import { NotificationsService } from "../notifications/notifications.service";
 import { UsersService } from "../users/users.service";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -15,6 +16,7 @@ export class FriendsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async list(userId: string): Promise<FriendList> {
@@ -75,6 +77,13 @@ export class FriendsService {
     }
     const created = await this.prisma.userRelation.create({
       data: { fromUserId: userId, toUserId: peer.id, kind: "friend_request" },
+    });
+    const actor = await this.prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
+    await this.notifications.friendRequest({
+      recipientId: peer.id,
+      actorId: userId,
+      actorName: actor?.displayName ?? "Someone",
+      relationId: created.id,
     });
     return { status: "pending" as const, requestId: created.id };
   }

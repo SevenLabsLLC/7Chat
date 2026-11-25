@@ -40,25 +40,36 @@ Status: the items below are implemented and covered by tests that were run, or b
 - [x] Web navigation: community rail, channel sidebar, virtualized message list with cursor pages, composer, member list, friends, direct messages. Dark theme is the default. Light theme still works. Below the `lg` breakpoint the rail and sidebar are a drawer, not a squeezed desktop layout
 - [x] `apps/gateway` stays a stub. Realtime is in the NestJS process so the socket uses the same session and permission checks as HTTP. The gateway package is the later fanout seam, not a second server
 
-Not in Milestone 2, and not claimed: attachments, reactions, threads, search, forums, polls, bookmarks, voice, video, LiveKit, moderation actions, bots, the admin dashboard, Android, email verification, TOTP, WebAuthn, object-storage upload, and end-to-end encryption.
+Not in Milestone 2, and not claimed there: attachments, reactions, threads, search, forums, polls, bookmarks, voice, video, LiveKit, moderation actions, bots, the admin dashboard, Android, email verification, TOTP, WebAuthn, object-storage upload, and end-to-end encryption. Milestone 3 adds the message features in the next section. Avatar upload is still the 501 route.
 
-## Milestone 3 — Clients beyond the shell
+## Milestone 3 — Messages beyond plain text
 
-Not started.
+Status: the items below are implemented and covered by integration tests that were run, plus a browser pass of the web path. Search uses Postgres full-text search. Meilisearch is not running. Uploaded files are stored on the local filesystem unless `STORAGE_DRIVER=s3` is configured. Nothing in this milestone scans files for malware.
+
+- [x] Attachments on channel messages and direct messages. Type and size are checked. Metadata is in Postgres. Every download checks that the caller can read that conversation, and a file from another community is refused. `scanStatus` is `not_scanned`
+- [x] Emoji reactions add and remove, with `SendMessages` required, and `reaction:update` on the existing Socket.IO server
+- [x] Threads started from a message. Replies, listing, and unread counts use the same read-state rows as other conversations. A person who cannot read the parent conversation cannot read the thread
+- [x] Message search across communities and direct messages the caller can read. A private channel the caller cannot view is excluded. Tests cover that isolation
+- [x] In-app notifications for mentions, replies, and friend requests. Unread rows with the same target are updated instead of duplicated. Per-conversation mute suppresses mention and reply notifications. Browser push, email, and quiet hours are stored as a seam and are not delivered or enforced
+- [x] Forum channels, separate from text channels, with create, list, and reply
+- [x] Polls in a channel or direct message. One vote per person, and that vote can be changed until the author or a community manager closes the poll. Counts update live
+- [x] Bookmarks for a message the caller can read, plus list and unsave. A message in a channel the caller cannot read cannot be saved
+- [x] Web UI for those actions in the community, channel, and direct-message shell. Dark theme stays the default. Narrow viewports keep the drawer. Rendered message text still goes through the HTML-escaping markdown renderer
+
+## Later, not in this milestone
 
 - Android app using the bearer session
 - Admin app for staff operations
 - Email delivery worker (verification and password reset) on BullMQ
-
-## Later, not designed in this milestone
-
 - Voice and video (LiveKit) and TURN
 - Moderation product features
 - Bots and a public API for them
-- Search (Meilisearch or similar)
+- Meilisearch. Message search is Postgres full-text for now
+- Browser push, notification email, and quiet-hour enforcement
+- Malware scanning. The scan hook records `not_scanned` only
 - PWA offline shell
-- End-to-end encryption is not claimed. Message text is stored in Postgres in the clear.
+- End-to-end encryption is not claimed. Message text is stored in Postgres in the clear
 
 ## Explicitly still out of scope
 
-Voice, video, moderation tools, bots, admin screens, an Android binary, and a service worker.
+Voice, video, moderation tools, bots, admin screens, an Android binary, a service worker, and web push.

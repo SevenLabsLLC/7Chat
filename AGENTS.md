@@ -8,19 +8,22 @@ Implemented when the tests are green:
 
 - Account register, login, logout, and `GET /api/v1/auth/me`
 - Argon2id hashes, httpOnly cookie sessions, bearer token for the same session
-- Profiles, friends, communities, roles, channel overrides, text, direct messages, and group conversations
+- Profiles, friends, communities, roles, channel overrides, text, forum channels, direct messages, and group conversations
+- Attachments (local disk, or S3 when configured), reactions, threads, Postgres message search, in-app notifications, polls, and bookmarks
 - Socket.IO in `apps/api`, authenticated with the same session. Presence in Redis
-- Zod validation, CORS allowlist, auth and message rate limits
-- Web rail, channels, messages, friends, and direct messages
+- Zod validation, CORS allowlist, auth, message, upload, and search rate limits
+- Web rail, channels, messages, friends, direct messages, and the Milestone 3 controls
 
 Not implemented, even if a file or route exists:
 
 - Email verification, password reset, TOTP, WebAuthn (schema, interfaces, HTTP 501)
-- Object storage upload (`POST /api/v1/users/me/media` returns 501). Avatar and banner are URLs
+- Profile image upload (`POST /api/v1/users/me/media` returns 501). Avatar and banner are URLs
+- Malware scanning. Attachment rows record `not_scanned`. Do not claim a file was scanned
+- Browser push, notification email, and quiet-hour enforcement. The preference fields exist and are not applied
 - A separate gateway process (`apps/gateway` prints a status and exits)
 - BullMQ (`apps/worker` prints a status and exits)
 - Admin UI, Android app, LiveKit, TURN, Grafana
-- Attachments, reactions, threads, search, voice, moderation actions, bots
+- Voice, moderation actions, bots
 - End-to-end encryption. Do not add copy that claims it
 
 If you add a feature, update [ROADMAP.md](ROADMAP.md) and [API.md](API.md) to match what a request actually does.

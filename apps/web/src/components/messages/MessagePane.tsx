@@ -1,4 +1,4 @@
-import type { MessageView } from "@7chat/types";
+import type { AttachmentView, MessageView } from "@7chat/types";
 import { ApiError } from "@7chat/sdk";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -7,30 +7,77 @@ import { MarkdownBody } from "@/components/messages/MarkdownBody";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { appendMessage } from "@/lib/messages";
+import { appendMessage, applyPoll, patchReactions, setBookmarked } from "@/lib/messages";
 import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/stores/session";
 import { useTyping } from "@/stores/presence";
+
+const REACTIONS = ["👍", "❤️", "🎉", "✅"] as const;
 
 export function MessagePane({
   conversationId,
   title,
   subtitle,
+  onBack,
+  initialThreadId,
 }: {
   conversationId: string;
   title: string;
   subtitle?: string;
+  onBack?: () => void;
+  initialThreadId?: string | null;
+}) {
+  const [threadId, setThreadId] = useState<string | null>(initialThreadId ?? null);
+  if (threadId && !onBack) {
+    return (
+      <MessagePane
+        conversationId={threadId}
+        title="Thread"
+        subtitle={`In ${title}`}
+        onBack={() => setThreadId(null)}
+      />
+    );
+  }
+  return (
+    <ConversationView
+      conversationId={conversationId}
+      title={title}
+      subtitle={subtitle}
+      onBack={onBack}
+      onOpenThread={onBack ? undefined : setThreadId}
+    />
+  );
+}
+
+function ConversationView({
+  conversationId,
+  title,
+  subtitle,
+  onBack,
+  onOpenThread,
+}: {
+  conversationId: string;
+  title: string;
+  subtitle?: string;
+  onBack?: () => void;
+  onOpenThread?: (threadId: string) => void;
 }) {
   const queryClient = useQueryClient();
   const me = useSession((state) => state.user);
   const { socket } = useRealtime();
   const notices = useTyping((state) => state.notices);
   const parentRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const stickRef = useRef(true);
   const anchorRef = useRef<number | null>(null);
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<MessageView | null>(null);
   const [editing, setEditing] = useState<MessageView | null>(null);
+  const [threadDraft, setThreadDraft] = useState<MessageView | null>(null);
+  const [threadText, setThreadText] = useState("");
+  const [pendingFiles, setPendingFiles] = useState<AttachmentView[]>([]);
+  const [pollMode, setPollMode] = useState(false);
+  const [pollOptions, setPollOptions] = useState(["", ""]);
   const [sending, setSending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [, setTick] = useState(0);
@@ -50,7 +97,7 @@ export function MessagePane({
   const virtualizer = useVirtualizer({
     count: messages.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 84,
+    estimateSize: () => 120,
     overscan: 8,
   });
 
@@ -68,6 +115,7 @@ export function MessagePane({
     void api.markRead(conversationId, lastMessage.id).then(() => {
       void queryClient.invalidateQueries({ queryKey: ["community"] });
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      void queryClient.invalidateQueries({ queryKey: ["threads"] });
     });
   }, [conversationId, lastMessage, me?.id, queryClient]);
 
@@ -95,25 +143,51 @@ export function MessagePane({
   }
 
   async function send() {
-    const content = (editing ? draft : draft).trim();
-    if (!content || sending) return;
+    if (sending) return;
     setSending(true);
     setFormError(null);
     try {
       if (editing) {
+        const content = draft.trim();
+        if (!content) return;
         const message = await api.editMessage(conversationId, editing.id, content);
         appendMessage(queryClient, message);
         setEditing(null);
+        setDraft("");
+      } else if (pollMode) {
+        const question = draft.trim();
+        const options = pollOptions.map((option) => option.trim()).filter(Boolean);
+        if (!question || options.length < 2) {
+          setFormError("A poll needs a question and at least two choices.");
+          return;
+        }
+        const message = await api.createPoll(conversationId, { question, options });
+        appendMessage(queryClient, message);
+        setDraft("");
+        setPollOptions(["", ""]);
+        setPollMode(false);
+        stickRef.current = true;
+      } else if (threadDraft) {
+        const content = threadText.trim();
+        if (!content) return;
+        const created = await api.createThread(conversationId, threadDraft.id, content);
+        setThreadDraft(null);
+        setThreadText("");
+        onOpenThread?.(created.threadId);
       } else {
+        const content = draft.trim();
+        if (!content && pendingFiles.length === 0) return;
         const message = await api.sendMessage(conversationId, {
-          content,
+          content: content || undefined,
           replyToId: replyTo?.id,
+          attachmentIds: pendingFiles.map((file) => file.id),
         });
         appendMessage(queryClient, message);
         setReplyTo(null);
+        setPendingFiles([]);
+        setDraft("");
         stickRef.current = true;
       }
-      setDraft("");
     } catch (error) {
       setFormError(
         error instanceof ApiError && error.status === 429
@@ -122,6 +196,17 @@ export function MessagePane({
       );
     } finally {
       setSending(false);
+    }
+  }
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setFormError(null);
+    try {
+      const uploaded = await api.uploadAttachment(conversationId, file, file.name);
+      setPendingFiles((current) => [...current, uploaded].slice(0, 4));
+    } catch (error) {
+      setFormError(errorText(error, "The file was not uploaded."));
     }
   }
 
@@ -134,14 +219,34 @@ export function MessagePane({
     (notice) => notice.conversationId === conversationId && notice.until > Date.now() && notice.userId !== me?.id,
   );
   const canSend = conversation.data?.canSend !== false;
+  const muted = conversation.data?.muted === true;
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0">
-          <h1 className="truncate text-base font-semibold">{title}</h1>
+          <div className="flex items-center gap-2">
+            {onBack ? (
+              <button type="button" className="text-sm text-accent" onClick={onBack}>
+                Back
+              </button>
+            ) : null}
+            <h1 className="truncate text-base font-semibold">{title}</h1>
+          </div>
           {subtitle ? <p className="truncate text-xs text-muted">{subtitle}</p> : null}
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            void api.setMuted(conversationId, !muted).then(() => {
+              void queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
+            });
+          }}
+        >
+          {muted ? "Unmute" : "Mute"}
+        </Button>
       </header>
 
       {history.isLoading ? (
@@ -190,12 +295,15 @@ export function MessagePane({
                   <MessageRow
                     message={message}
                     mine={message.author.id === me?.id}
+                    selfId={me?.id}
                     onReply={() => {
                       setEditing(null);
+                      setThreadDraft(null);
                       setReplyTo(message);
                     }}
                     onEdit={() => {
                       setReplyTo(null);
+                      setThreadDraft(null);
                       setEditing(message);
                       setDraft(message.content ?? "");
                     }}
@@ -203,6 +311,52 @@ export function MessagePane({
                       void api.deleteMessage(conversationId, message.id).catch((error: unknown) => {
                         setFormError(errorText(error, "The message was not deleted."));
                       });
+                    }}
+                    onReact={(emoji) => {
+                      const mineReaction = message.reactions.find((reaction) => reaction.emoji === emoji)?.userIds.includes(me?.id ?? "");
+                      const action = mineReaction
+                        ? api.unreact(conversationId, message.id, emoji)
+                        : api.react(conversationId, message.id, emoji);
+                      void action
+                        .then((result) => patchReactions(queryClient, conversationId, message.id, result.reactions))
+                        .catch((error: unknown) => setFormError(errorText(error, "The reaction was not saved.")));
+                    }}
+                    onBookmark={() => {
+                      const action = message.bookmarked ? api.unbookmark(message.id) : api.bookmark(message.id);
+                      void action
+                        .then(() => {
+                          setBookmarked(queryClient, conversationId, message.id, !message.bookmarked);
+                          void queryClient.invalidateQueries({ queryKey: ["bookmarks"] });
+                        })
+                        .catch((error: unknown) => setFormError(errorText(error, "The bookmark was not saved.")));
+                    }}
+                    onThread={() => {
+                      if (message.thread) onOpenThread?.(message.thread.id);
+                      else if (onOpenThread) {
+                        setReplyTo(null);
+                        setEditing(null);
+                        setThreadDraft(message);
+                        setThreadText("");
+                      }
+                    }}
+                    showThread={Boolean(onOpenThread)}
+                    onVote={(optionId) => {
+                      if (!message.poll) return;
+                      void api
+                        .votePoll(message.poll.id, optionId)
+                        .then((poll) => applyPoll(queryClient, conversationId, poll))
+                        .catch((error: unknown) => {
+                          setFormError(errorText(error, "The vote was not saved."));
+                        });
+                    }}
+                    onClosePoll={() => {
+                      if (!message.poll) return;
+                      void api
+                        .closePoll(message.poll.id)
+                        .then((poll) => applyPoll(queryClient, conversationId, poll))
+                        .catch((error: unknown) => {
+                          setFormError(errorText(error, "The poll was not closed."));
+                        });
                     }}
                   />
                 </div>
@@ -224,6 +378,14 @@ export function MessagePane({
             </button>
           </p>
         ) : null}
+        {threadDraft ? (
+          <p className="mb-2 text-xs text-muted">
+            Starting a thread on {threadDraft.author.displayName}'s message.{" "}
+            <button type="button" className="underline" onClick={() => setThreadDraft(null)}>
+              Cancel
+            </button>
+          </p>
+        ) : null}
         {editing ? (
           <p className="mb-2 text-xs text-muted">
             Editing your message.{" "}
@@ -239,6 +401,18 @@ export function MessagePane({
             </button>
           </p>
         ) : null}
+        {pendingFiles.length > 0 ? (
+          <ul className="mb-2 space-y-1 text-xs text-muted">
+            {pendingFiles.map((file) => (
+              <li key={file.id} className="flex items-center justify-between gap-2">
+                <span className="truncate">{file.filename}</span>
+                <button type="button" className="underline" onClick={() => setPendingFiles((current) => current.filter((item) => item.id !== file.id))}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {canSend ? (
           <form
             onSubmit={(event) => {
@@ -246,9 +420,30 @@ export function MessagePane({
               void send();
             }}
           >
+            {pollMode ? (
+              <div className="mb-2 space-y-2">
+                {pollOptions.map((option, index) => (
+                  <input
+                    key={index}
+                    value={option}
+                    onChange={(event) =>
+                      setPollOptions((current) => current.map((item, itemIndex) => (itemIndex === index ? event.target.value : item)))
+                    }
+                    placeholder={`Choice ${index + 1}`}
+                    className="w-full rounded-md border bg-surface px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`Choice ${index + 1}`}
+                  />
+                ))}
+                {pollOptions.length < 8 ? (
+                  <button type="button" className="text-xs text-accent" onClick={() => setPollOptions((current) => [...current, ""])}>
+                    Add a choice
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             <textarea
-              value={draft}
-              onChange={(event) => onDraft(event.target.value)}
+              value={threadDraft ? threadText : draft}
+              onChange={(event) => (threadDraft ? setThreadText(event.target.value) : onDraft(event.target.value))}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey) {
                   event.preventDefault();
@@ -257,14 +452,44 @@ export function MessagePane({
               }}
               rows={2}
               maxLength={4000}
-              placeholder="Write a message"
+              placeholder={threadDraft ? "First reply in the thread" : pollMode ? "Poll question" : "Write a message"}
               className="w-full resize-none rounded-md border bg-surface px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Message"
+              aria-label={threadDraft ? "Thread reply" : pollMode ? "Poll question" : "Message"}
             />
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <p className="text-xs text-muted">Enter sends. Shift+Enter adds a line. Markdown is stored as you type it.</p>
-              <Button type="submit" disabled={sending || draft.trim().length === 0}>
-                {sending ? "Sending…" : editing ? "Save" : "Send"}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+                <span>Enter sends. Shift+Enter adds a line.</span>
+                {!editing && !threadDraft ? (
+                  <>
+                    <button type="button" className="text-accent" onClick={() => fileRef.current?.click()}>
+                      Attach
+                    </button>
+                    <button
+                      type="button"
+                      className="text-accent"
+                      onClick={() => {
+                        setPollMode((value) => !value);
+                        setReplyTo(null);
+                      }}
+                    >
+                      {pollMode ? "Cancel poll" : "Poll"}
+                    </button>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      className="hidden"
+                      accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        void onFile(file);
+                      }}
+                    />
+                  </>
+                ) : null}
+              </div>
+              <Button type="submit" disabled={sending}>
+                {sending ? "Sending…" : editing ? "Save" : threadDraft ? "Start thread" : pollMode ? "Create poll" : "Send"}
               </Button>
             </div>
             <FormAlert message={formError} />
@@ -280,15 +505,29 @@ export function MessagePane({
 function MessageRow({
   message,
   mine,
+  selfId,
+  showThread,
   onReply,
   onEdit,
   onDelete,
+  onReact,
+  onBookmark,
+  onThread,
+  onVote,
+  onClosePoll,
 }: {
   message: MessageView;
   mine: boolean;
+  selfId?: string;
+  showThread: boolean;
   onReply: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onReact: (emoji: string) => void;
+  onBookmark: () => void;
+  onThread: () => void;
+  onVote: (optionId: string) => void;
+  onClosePoll: () => void;
 }) {
   const when = new Date(message.createdAt).toLocaleString(undefined, {
     month: "short",
@@ -306,23 +545,103 @@ function MessageRow({
           {when}
         </time>
         {message.editedAt && !message.deleted ? <span className="text-[11px] text-muted">edited</span> : null}
+        {message.bookmarked ? <span className="text-[11px] text-accent">saved</span> : null}
       </div>
       {message.replyTo ? (
         <p className="mt-1 border-l-2 border-accent/60 pl-2 text-xs text-muted">
           {message.replyTo.authorName}: {message.replyTo.excerpt ?? "Deleted message"}
         </p>
       ) : null}
-      {message.deleted || message.content == null ? (
+      {message.deleted || (message.content == null && message.attachments.length === 0) ? (
         <p className="mt-1 text-sm italic text-muted">Message deleted.</p>
-      ) : (
+      ) : message.content ? (
         <div className="mt-1">
           <MarkdownBody source={message.content} />
         </div>
-      )}
+      ) : null}
+      {message.attachments.length > 0 ? (
+        <ul className="mt-2 space-y-2">
+          {message.attachments.map((file) => (
+            <li key={file.id}>
+              {file.contentType.startsWith("image/") ? (
+                <a href={file.url} target="_blank" rel="noreferrer">
+                  <img src={file.url} alt={file.filename} className="max-h-48 max-w-full rounded-md border" />
+                </a>
+              ) : (
+                <a href={file.url} className="text-sm text-accent underline" download={file.filename}>
+                  {file.filename}
+                </a>
+              )}
+              <p className="text-[11px] text-muted">Not scanned for malware.</p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {message.poll ? (
+        <div className="mt-2 max-w-md rounded-md border bg-surface px-3 py-2">
+          <p className="text-sm font-medium">{message.poll.question}</p>
+          <ul className="mt-2 space-y-1">
+            {message.poll.options.map((option) => {
+              const selected = message.poll?.myOptionId === option.id;
+              return (
+                <li key={option.id}>
+                  <button
+                    type="button"
+                    disabled={message.poll?.closed}
+                    onClick={() => onVote(option.id)}
+                    className={`flex w-full items-center justify-between rounded-md border px-2 py-1 text-left text-sm ${selected ? "border-accent" : "border-transparent bg-surface-2"}`}
+                  >
+                    <span>{option.label}</span>
+                    <span className="text-xs text-muted">{option.count}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-2 text-[11px] text-muted">
+            {message.poll.closed ? "Closed. Votes are no longer accepted." : "You can change your vote until this poll is closed."}
+          </p>
+          {!message.poll.closed && mine ? (
+            <button type="button" className="mt-1 text-xs text-accent" onClick={onClosePoll}>
+              Close poll
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {message.reactions.length > 0 ? (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {message.reactions.map((reaction) => {
+            const selected = selfId ? reaction.userIds.includes(selfId) : false;
+            return (
+              <button
+                key={reaction.emoji}
+                type="button"
+                onClick={() => onReact(reaction.emoji)}
+                className={`rounded-full border px-2 py-0.5 text-xs ${selected ? "border-accent" : "border-transparent bg-surface-2"}`}
+              >
+                {reaction.emoji} {reaction.count}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {!message.deleted ? (
-        <div className="mt-1 flex gap-3 text-xs text-muted opacity-100 lg:opacity-0 lg:group-hover:opacity-100">
+        <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted">
+          {REACTIONS.map((emoji) => (
+            <button key={emoji} type="button" className="hover:text-foreground" onClick={() => onReact(emoji)} aria-label={`React ${emoji}`}>
+              {emoji}
+            </button>
+          ))}
           <button type="button" className="hover:text-foreground" onClick={onReply}>
             Reply
+          </button>
+          {showThread ? (
+            <button type="button" className="hover:text-foreground" onClick={onThread}>
+              {message.thread ? `Thread · ${message.thread.replyCount}${message.thread.unreadCount > 0 ? ` · ${message.thread.unreadCount} new` : ""}` : "Thread"}
+            </button>
+          ) : null}
+          <button type="button" className="hover:text-foreground" onClick={onBookmark}>
+            {message.bookmarked ? "Unsave" : "Save"}
           </button>
           {mine ? (
             <button type="button" className="hover:text-foreground" onClick={onEdit}>

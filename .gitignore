@@ -16,3 +16,4 @@ blob-report
 *.tsbuildinfo
 .idea
 .vscode
+data/

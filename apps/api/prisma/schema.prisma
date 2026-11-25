@@ -23,6 +23,7 @@ enum ConversationKind {
   channel
   dm
   group
+  thread
 }
 
 enum RelationKind {
@@ -34,6 +35,17 @@ enum RelationKind {
 enum OverrideTarget {
   role
   member
+}
+
+enum ChannelType {
+  text
+  forum
+}
+
+enum NotificationKind {
+  mention
+  reply
+  friend_request
 }
 
 /// Account record. emailVerifiedAt stays null until a verification flow exists.
@@ -68,6 +80,17 @@ model User {
   conversationMembers     ConversationMember[]
   readStates              ReadState[]
   invites                 Invite[]
+  attachments             Attachment[]
+  reactions               Reaction[]
+  pollVotes               PollVote[]
+  bookmarks               Bookmark[]
+  notifications           Notification[]             @relation("NotificationRecipient")
+  actedNotifications      Notification[]             @relation("NotificationActor")
+  notificationPreference  NotificationPreference?
+  pushSubscriptions       PushSubscription[]
+  conversationMutes       ConversationMute[]
+  forumPosts              ForumPost[]
+  forumReplies            ForumReply[]
 }
 
 /// Opaque session. tokenHash is SHA-256 of the cookie/bearer secret. The raw token is never stored.
@@ -214,11 +237,13 @@ model Channel {
   category     Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   name         String
   topic        String            @default("")
+  type         ChannelType       @default(text)
   position     Int               @default(0)
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   overrides    ChannelOverride[]
   conversation Conversation?
+  forumPosts   ForumPost[]
 
   @@index([communityId, position])
 }
@@ -272,14 +297,19 @@ model Conversation {
   kind        ConversationKind
   channelId   String?              @unique
   channel     Channel?             @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  name        String?
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  members     ConversationMember[]
-  messages    Message[]
-  readStates  ReadState[]
+  name            String?
+  parentMessageId String?              @unique
+  parentMessage   Message?             @relation("ThreadStarter", fields: [parentMessageId], references: [id], onDelete: Cascade)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  members         ConversationMember[]
+  messages        Message[]
+  readStates      ReadState[]
+  attachments     Attachment[]
+  mutes           ConversationMute[]
 
   @@index([kind])
+  @@index([parentMessageId])
 }
 
 model ConversationMember {
@@ -306,7 +336,15 @@ model Message {
   createdAt      DateTime     @default(now())
   editedAt       DateTime?
   deletedAt      DateTime?
+  /// Maintained by a Postgres trigger. The API does not write this column.
+  searchVector   Unsupported("tsvector")?
   mentions       Mention[]
+  attachments    Attachment[]
+  reactions      Reaction[]
+  poll           Poll?
+  bookmarks      Bookmark[]
+  startedThread  Conversation? @relation("ThreadStarter")
+  notifications  Notification[]
 
   @@index([conversationId, createdAt, id])
 }
@@ -331,4 +369,175 @@ model ReadState {
   conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@id([userId, conversationId])
+}
+
+/// File metadata. Bytes live in local disk or S3. scanStatus stays "not_scanned" until a real scanner exists.
+model Attachment {
+  id             String   @id @default(cuid())
+  ownerId        String
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  communityId    String?
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String?
+  message        Message? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  storageKey     String   @unique
+  filename       String
+  contentType    String
+  sizeBytes      Int
+  scanStatus     String   @default("not_scanned")
+  createdAt      DateTime @default(now())
+
+  @@index([messageId])
+  @@index([conversationId])
+  @@index([ownerId])
+  @@index([communityId])
+}
+
+model Reaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+}
+
+model Poll {
+  id             String     @id @default(cuid())
+  messageId      String     @unique
+  message        Message    @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  conversationId String
+  authorId       String
+  question       String
+  closedAt       DateTime?
+  createdAt      DateTime   @default(now())
+  options        PollOption[]
+  votes          PollVote[]
+
+  @@index([conversationId])
+}
+
+model PollOption {
+  id       String     @id @default(cuid())
+  pollId   String
+  poll     Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  label    String
+  position Int
+  votes    PollVote[]
+
+  @@index([pollId])
+}
+
+/// One row per user. Changing a vote updates optionId until the poll is closed.
+model PollVote {
+  pollId    String
+  optionId  String
+  userId    String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option    PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([pollId, userId])
+  @@index([optionId])
+}
+
+model Bookmark {
+  userId    String
+  messageId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([userId, messageId])
+  @@index([userId, createdAt])
+}
+
+model ConversationMute {
+  userId         String
+  conversationId String
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, conversationId])
+}
+
+/// In-app notification. Unread rows with the same groupKey are updated instead of duplicated.
+model Notification {
+  id             String           @id @default(cuid())
+  userId         String
+  user           User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  kind           NotificationKind
+  groupKey       String
+  actorId        String?
+  actor          User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  title          String
+  body           String
+  communityId    String?
+  channelId      String?
+  conversationId String?
+  messageId      String?
+  message        Message?         @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  relationId     String?
+  readAt         DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, groupKey])
+}
+
+/// Stored only. Quiet hours are not applied. Email is not sent.
+model NotificationPreference {
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quietHoursStart Int?
+  quietHoursEnd   Int?
+  quietHoursZone  String?
+  updatedAt       DateTime @updatedAt
+}
+
+/// Schema seam for a later browser push sender. Nothing inserts these rows or contacts a push service.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model ForumPost {
+  id        String       @id @default(cuid())
+  channelId String
+  channel   Channel      @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title     String
+  content   String
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  replies   ForumReply[]
+
+  @@index([channelId, createdAt])
+}
+
+model ForumReply {
+  id        String    @id @default(cuid())
+  postId    String
+  post      ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime  @default(now())
+
+  @@index([postId, createdAt])
 }

@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import type { ChannelType } from "@prisma/client";
 import {
   hasPermission,
   Permission,
@@ -19,12 +20,15 @@ export interface CommunityAccess {
 
 export interface ConversationAccess {
   conversationId: string;
-  kind: "channel" | "dm" | "group";
+  kind: "channel" | "dm" | "group" | "thread";
   userId: string;
   communityId: string | null;
   channelId: string | null;
+  channelType: ChannelType | null;
   permissions: bigint;
   memberIds: string[];
+  parentMessageId: string | null;
+  parentConversationId: string | null;
 }
 
 @Injectable()
@@ -115,12 +119,35 @@ export class AccessService {
     return { channel, community, permissions, conversationId: channel.conversation.id };
   }
 
-  async assertConversation(userId: string, conversationId: string, mode: "read" | "write"): Promise<ConversationAccess> {
+  async assertConversation(
+    userId: string,
+    conversationId: string,
+    mode: "read" | "write",
+    depth = 0,
+  ): Promise<ConversationAccess> {
+    if (depth > 2) throw new NotFoundException("Thread not found");
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
       include: { members: { select: { userId: true } } },
     });
     if (!conversation) throw new NotFoundException("Conversation not found");
+
+    if (conversation.kind === "thread") {
+      if (!conversation.parentMessageId) throw new NotFoundException("Thread not found");
+      const parent = await this.prisma.message.findUnique({
+        where: { id: conversation.parentMessageId },
+        select: { id: true, conversationId: true },
+      });
+      if (!parent) throw new NotFoundException("Thread not found");
+      const parentAccess = await this.assertConversation(userId, parent.conversationId, mode, depth + 1);
+      return {
+        ...parentAccess,
+        conversationId,
+        kind: "thread",
+        parentMessageId: parent.id,
+        parentConversationId: parent.conversationId,
+      };
+    }
 
     if (conversation.kind === "channel") {
       if (!conversation.channelId) throw new NotFoundException("Channel not found");
@@ -132,8 +159,11 @@ export class AccessService {
         userId,
         communityId: channel.channel.communityId,
         channelId: channel.channel.id,
+        channelType: channel.channel.type,
         permissions: channel.permissions,
         memberIds: [],
+        parentMessageId: null,
+        parentConversationId: null,
       };
     }
 
@@ -153,9 +183,89 @@ export class AccessService {
       userId,
       communityId: null,
       channelId: null,
+      channelType: null,
       permissions: Permission.ViewChannel | Permission.SendMessages,
       memberIds,
+      parentMessageId: null,
+      parentConversationId: null,
     };
+  }
+
+  async canReadConversation(userId: string, conversationId: string): Promise<boolean> {
+    try {
+      await this.assertConversation(userId, conversationId, "read");
+      return true;
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) return false;
+      throw error;
+    }
+  }
+
+  /**
+   * Conversation ids the caller can read: visible channels, their threads, and direct or group chats.
+   * A private channel the caller cannot view is omitted, and so are its threads.
+   */
+  async readableConversationIds(
+    userId: string,
+    scope: { communityId?: string; includeChannels: boolean; includeDirect: boolean },
+  ): Promise<string[]> {
+    const ids = new Set<string>();
+    if (scope.includeChannels) {
+      const memberships = await this.prisma.communityMember.findMany({
+        where: { userId, ...(scope.communityId ? { communityId: scope.communityId } : {}) },
+        select: { communityId: true },
+      });
+      for (const membership of memberships) {
+        let access: CommunityAccess;
+        try {
+          access = await this.loadCommunity(userId, membership.communityId);
+        } catch (error) {
+          if (error instanceof ForbiddenException || error instanceof NotFoundException) continue;
+          throw error;
+        }
+        const channels = await this.prisma.channel.findMany({
+          where: { communityId: membership.communityId },
+          include: { overrides: true, conversation: { select: { id: true } } },
+        });
+        for (const channel of channels) {
+          if (!channel.conversation) continue;
+          const permissions = resolveChannelPermissions({
+            isOwner: access.isOwner,
+            userId,
+            roles: access.grants,
+            overrides: channel.overrides.map((override) => ({
+              targetType: override.targetType,
+              targetId: override.targetId,
+              allow: override.allow,
+              deny: override.deny,
+            })),
+          });
+          if (hasPermission(permissions, Permission.ViewChannel)) ids.add(channel.conversation.id);
+        }
+      }
+    }
+    if (scope.includeDirect && !scope.communityId) {
+      const memberships = await this.prisma.conversationMember.findMany({
+        where: { userId, conversation: { kind: { in: ["dm", "group"] } } },
+        include: { conversation: { include: { members: { select: { userId: true } } } } },
+      });
+      for (const membership of memberships) {
+        const conversation = membership.conversation;
+        if (conversation.kind === "dm") {
+          const other = conversation.members.find((member) => member.userId !== userId)?.userId;
+          if (other && (await this.isBlocked(userId, other))) continue;
+        }
+        ids.add(conversation.id);
+      }
+    }
+    if (ids.size > 0) {
+      const threads = await this.prisma.conversation.findMany({
+        where: { kind: "thread", parentMessage: { conversationId: { in: [...ids] } } },
+        select: { id: true },
+      });
+      for (const thread of threads) ids.add(thread.id);
+    }
+    return [...ids];
   }
 
   async isBlocked(leftId: string, rightId: string): Promise<boolean> {
