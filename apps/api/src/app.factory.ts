@@ -50,9 +50,9 @@ export async function createApp(env: ApiEnv): Promise<INestApplication> {
     const config = new DocumentBuilder()
       .setTitle("7Chat API")
       .setDescription(
-        "7Chat HTTP API. Milestone 3 adds attachments, reactions, threads, Postgres message search, in-app notifications, forum channels, polls, and bookmarks on top of communities and text. Socket.IO is served by this process at /socket.io. Uploaded files are not malware-scanned. Email verification, password reset, TOTP, WebAuthn, and avatar upload return 501. Browser push and notification email are not sent. Messages are not end-to-end encrypted.",
+        "7Chat HTTP API. Communities, text, attachments, reactions, threads, Postgres message search, in-app notifications, forum channels, polls, bookmarks, email verification, password reset, and staff admin routes. Socket.IO is served by this process at /socket.io. Mail is queued for the worker. Uploaded files are not malware-scanned. TOTP, WebAuthn, and profile image upload return 501. Browser push and notification email are not sent. Messages are not end-to-end encrypted.",
       )
-      .setVersion("0.2.0")
+      .setVersion("0.3.0")
       .addBearerAuth()
       .addCookieAuth(env.SESSION_COOKIE_NAME)
       .build();

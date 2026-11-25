@@ -1,20 +1,22 @@
 # 7Chat
 
-7Chat is Seven Labs' real-time communications platform. Milestone 4 adds LiveKit voice and video on top of communities, text, and the Milestone 3 message features. Moderation, bots, the admin dashboard, and the Android app are not built yet.
+7Chat is Seven Labs' real-time communications platform. Milestone 4 adds LiveKit voice and video on top of communities, text, the Milestone 3 message features, email verification, password reset, a staff admin app, and a tested bearer client. Moderation, bots, and an Android device app are not built yet.
 
 ## What works
 
 - Register with email, username, and password. Passwords are hashed with Argon2id.
 - Log in with email or username. Log out. `GET /api/v1/auth/me` reads the session.
-- Web sessions use an httpOnly cookie. The same session is also a bearer token for a future Android client.
+- Web sessions use an httpOnly cookie. The same session is a bearer token. The JVM client in `apps/android` sends it.
 - Server-side validation (Zod), a CORS allowlist, and a rate limit on auth routes.
-- PostgreSQL via Prisma. Redis is connected and used for auth rate limits when it is up.
+- PostgreSQL via Prisma. Redis is used for rate limits, presence, and the mail queue when it is up.
 - OpenAPI document at `/api/docs` outside production, unless `ENABLE_SWAGGER` overrides that.
-- Web app: sign in, register, and a working shell. You can create a community, add a text, forum, or voice channel, send a message, attach a file, react, start a thread, search, vote in a poll, bookmark a message, and open a direct message. In a voice channel or a direct or group call you can join, leave, mute, deafen, use a camera, and share a screen when LiveKit is reachable. The message list is virtualized and pages with a cursor. Dark is the default theme. Light still works. A narrow window uses a drawer.
+- Web app: sign in, register, and a working shell. You can create a community, add a text, forum, or voice channel, send a message, attach a file, react, start a thread, search, vote in a poll, bookmark a message, and open a direct message. You can queue an email verification message and reset a password from a link in that message. In a voice channel or a direct or group call you can join, leave, mute, deafen, use a camera, and share a screen when LiveKit is reachable. The message list is virtualized and pages with a cursor. Dark is the default theme. Light still works. A narrow window uses a drawer.
+- Staff app at `apps/admin` (port 5174): a staff account can list users and communities and revoke sessions.
+- Mail worker: `pnpm --filter @7chat/worker dev` consumes the BullMQ queue.
 
 ## What does not work yet
 
-Email verification, password reset, TOTP, and WebAuthn have database tables and 501 routes only. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because profile image upload is not implemented. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or browser push. There is no BullMQ worker and no TURN. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Media is not end-to-end encrypted. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. See [ROADMAP.md](ROADMAP.md).
+TOTP and WebAuthn still return 501. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because profile image upload is not implemented. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or browser push. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no TURN and no end-to-end encryption. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. `apps/android` is a JVM bearer client with tests, not an installed app. See [ROADMAP.md](ROADMAP.md).
 
 ## Workspace
 
@@ -24,10 +26,10 @@ pnpm workspaces. The choice is explained in [ARCHITECTURE.md](ARCHITECTURE.md).
 apps/web        Vite + React + Tailwind + shadcn-style UI
 apps/api        NestJS + Prisma
 apps/gateway    Scale-out seam. Socket.IO is served by the API; this process still exits
-apps/worker     BullMQ scaffold (prints status and exits)
-apps/admin      package placeholder, no UI
-apps/android    README only
-packages/*      types, validation, config, permissions, ui tokens, sdk
+apps/worker     BullMQ mail consumer
+apps/admin      Staff UI for accounts, communities, and session revoke
+apps/android    JVM bearer client. No Android device UI
+packages/*      types, validation, config, permissions, ui tokens, sdk, mail
 ```
 
 ## Local API and web

@@ -20,9 +20,9 @@ pnpm is the better fit for a long-lived monorepo:
 | `apps/api` | NestJS HTTP API and Socket.IO. Auth, communities, messages, attachments, search, notifications, forums, polls, bookmarks, presence, LiveKit tokens | A dedicated fanout process only if this process should stop holding sockets |
 | `apps/web` | Vite React UI for communities, text, forums, friends, direct messages, and LiveKit calls | Other later clients |
 | `apps/gateway` | Exits after printing that realtime lives in the API | Optional Socket.IO fanout process. Not started |
-| `apps/worker` | Exits after printing scaffold status | BullMQ consumers. Not started |
-| `apps/admin` | No application code | Staff UI |
-| `apps/android` | README only | Bearer-token client |
+| `apps/worker` | BullMQ consumer for verification and password-reset mail | Other background jobs |
+| `apps/admin` | Staff UI: accounts, communities, session revoke | Moderation product |
+| `apps/android` | JVM bearer client with tests. No APK | Device UI |
 
 PostgreSQL is the system of record, including attachment metadata, the message search vector, and voice-channel join rows. Redis holds auth, message, upload, search, and voice-token rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
 
@@ -54,7 +54,7 @@ Packages compile to CommonJS so the Nest API can `require` them. Vite consumes t
 One server-side session row. The raw token is 32 random bytes, stored only as SHA-256.
 
 - Web: `Set-Cookie` with `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when `COOKIE_SECURE=true` or when that flag is `auto` and `NODE_ENV=production`. The Vite dev server and the Compose web nginx proxy `/api` on the same origin so the browser will store and send the cookie. The web app does not write the token into `localStorage`.
-- Android (later): register and login JSON include `sessionToken`. `Authorization: Bearer` resolves the same hash. Milestone 1 implements this path and tests it. The Android directory is still only a README.
+- Bearer clients: register and login JSON include `sessionToken`. `Authorization: Bearer` resolves the same hash. `apps/android` is a JVM client that stores that token in an owner-only file and sends it on later calls. There is no Android device UI.
 
 Logout revokes the session row and clears the cookie. A revoked token fails both cookie and bearer calls.
 
@@ -76,7 +76,7 @@ The mark is an original seven-sided shape with a geometric 7. Accent color is br
 
 ## Data model
 
-`User` and `Session` are used. `EmailVerificationToken`, `PasswordResetToken`, `TotpCredential`, and `WebAuthnCredential` are migrated so later flows have a place to write. No Milestone 1 code inserts those rows. Interfaces live in `apps/api/src/auth/future-factors.ts` and are not called.
+`User.staff` is server-assigned. `EmailVerificationToken` and `PasswordResetToken` store SHA-256 hashes. `OutboundEmail` is the queue payload's body. The API inserts a row and adds a BullMQ job named `7chat-mail`. The worker marks `sentAt` after the transport accepts it. `SMTP_URL` selects SMTP. An empty value selects the outbox transport, which does not open a network connection to an inbox. `TotpCredential` and `WebAuthnCredential` are still unused. TOTP and WebAuthn routes return 501.
 
 ## Compose profiles
 

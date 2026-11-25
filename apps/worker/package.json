@@ -2,15 +2,20 @@
   "name": "@7chat/worker",
   "version": "0.1.0",
   "private": true,
-  "description": "Background worker scaffold. BullMQ is not wired in Milestone 1.",
+  "description": "BullMQ consumer for 7Chat mail.",
   "main": "./dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "dev": "tsc -p tsconfig.json && node dist/main.js"
+    "dev": "tsc -p tsconfig.json && node dist/main.js",
+    "start": "node dist/main.js"
   },
   "dependencies": {
-    "@7chat/types": "workspace:*"
+    "@7chat/config": "workspace:*",
+    "@7chat/mail": "workspace:*",
+    "@prisma/client": "^6.16.2",
+    "bullmq": "^5.34.8",
+    "dotenv": "^17.2.2"
   },
   "devDependencies": {
     "@types/node": "^22.18.6",

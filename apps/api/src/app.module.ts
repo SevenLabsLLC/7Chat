@@ -1,5 +1,6 @@
 import { DynamicModule, Global, Module } from "@nestjs/common";
 import type { ApiEnv } from "@7chat/config";
+import { AdminModule } from "./admin/admin.module";
 import { AttachmentsModule } from "./attachments/attachments.module";
 import { AuthModule } from "./auth/auth.module";
 import { BookmarksModule } from "./bookmarks/bookmarks.module";
@@ -43,6 +44,7 @@ export class AppModule {
         PrismaModule,
         RedisModule,
         AuthModule,
+        AdminModule,
         HealthModule,
         RealtimeModule,
         UsersModule,

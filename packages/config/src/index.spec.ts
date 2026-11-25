@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseApiEnv, parseCorsOrigins, resolveCookieSecure, resolveSwaggerEnabled } from "./index";
+import { parseApiEnv, parseCorsOrigins, parseStaffEmails, resolveCookieSecure, resolveSwaggerEnabled } from "./index";
 
 describe("parseApiEnv", () => {
   it("requires a database url and applies defaults", () => {
@@ -12,6 +12,9 @@ describe("parseApiEnv", () => {
     expect(env.LIVEKIT_URL).toBe("ws://127.0.0.1:7880");
     expect(env.LIVEKIT_API_SECRET).toBe("");
     expect(env.VOICE_TOKEN_RATE_LIMIT_MAX).toBe(30);
+    expect(env.PUBLIC_APP_URL).toBe("http://localhost:5173");
+    expect(env.STAFF_EMAILS).toBe("");
+    expect(env.SMTP_URL).toBeUndefined();
   });
 
   it("rejects a missing database url", () => {
@@ -38,6 +41,13 @@ describe("cookie and swagger flags", () => {
     expect(resolveCookieSecure({ COOKIE_SECURE: "auto", NODE_ENV: "development" })).toBe(false);
     expect(resolveCookieSecure({ COOKIE_SECURE: "auto", NODE_ENV: "test" })).toBe(false);
     expect(resolveCookieSecure({ COOKIE_SECURE: "auto", NODE_ENV: "production" })).toBe(true);
+  });
+
+  it("splits staff emails and ignores blanks", () => {
+    expect(parseStaffEmails(" Ada@Example.com, ,bob@example.com ")).toEqual([
+      "ada@example.com",
+      "bob@example.com",
+    ]);
   });
 
   it("splits the CORS allowlist", () => {

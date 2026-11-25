@@ -6,6 +6,7 @@ export interface UserRecord {
   username: string;
   displayName: string;
   emailVerifiedAt: Date | null;
+  staff: boolean;
   createdAt: Date;
   bio: string;
   status: PresenceStatus;
@@ -23,6 +24,7 @@ export function toPublicUser(user: UserRecord): PublicUser {
     username: user.username,
     displayName: user.displayName,
     emailVerified: user.emailVerifiedAt != null,
+    staff: user.staff,
     createdAt: user.createdAt.toISOString(),
     bio: user.bio,
     status: user.status,

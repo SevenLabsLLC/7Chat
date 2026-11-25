@@ -17,6 +17,8 @@ export interface PublicUser {
   username: string;
   displayName: string;
   emailVerified: boolean;
+  /** Server-assigned. Clients cannot grant this. */
+  staff: boolean;
   createdAt: string;
   bio: string;
   /** Saved status preference. Live presence is PublicProfile.status. */
@@ -48,6 +50,24 @@ export interface AuthSession {
   user: PublicUser;
   sessionToken: string;
   expiresAt: string;
+}
+
+export interface AdminUserRow {
+  id: string;
+  email: string;
+  username: string;
+  displayName: string;
+  emailVerified: boolean;
+  staff: boolean;
+  createdAt: string;
+}
+
+export interface AdminCommunityRow {
+  id: string;
+  name: string;
+  visibility: "public" | "private";
+  ownerUsername: string;
+  memberCount: number;
 }
 
 export interface HealthReport {

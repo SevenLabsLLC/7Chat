@@ -14,12 +14,24 @@ import type { SchemaObject } from "@nestjs/swagger/dist/interfaces/open-api-spec
 import { Inject } from "@nestjs/common";
 import type { ApiEnv } from "@7chat/config";
 import type { PublicUser } from "@7chat/types";
-import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from "@7chat/validation";
+import {
+  emailVerificationConfirmSchema,
+  loginSchema,
+  passwordResetConfirmSchema,
+  passwordResetRequestSchema,
+  registerSchema,
+  type EmailVerificationConfirmInput,
+  type LoginInput,
+  type PasswordResetConfirmInput,
+  type PasswordResetRequestInput,
+  type RegisterInput,
+} from "@7chat/validation";
 import type { Request, Response } from "express";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { API_ENV } from "../env";
 import { AuthRateLimitGuard } from "./auth-rate-limit.guard";
 import { AuthGuard } from "./auth.guard";
+import { AccountMailService } from "./account-mail.service";
 import { AuthService } from "./auth.service";
 import { PermissionsGuard } from "./permissions.guard";
 import { clearSessionCookie, readSessionToken, setSessionCookie } from "./cookies";
@@ -53,6 +65,7 @@ const loginBody: SchemaObject = {
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly accounts: AccountMailService,
     private readonly sessions: SessionService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
@@ -105,27 +118,37 @@ export class AuthController {
   }
 
   @Post("email-verification/request")
-  @ApiOperation({ summary: "Not implemented in Milestone 1" })
-  emailVerificationRequest(): never {
-    throw new NotImplementedException("Email verification is not implemented in Milestone 1");
+  @HttpCode(202)
+  @UseGuards(AuthGuard)
+  @ApiCookieAuth()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Queue a verification message for the signed-in account" })
+  emailVerificationRequest(@CurrentUser() user: PublicUser) {
+    return this.accounts.requestVerification(user.id);
   }
 
   @Post("email-verification/confirm")
-  @ApiOperation({ summary: "Not implemented in Milestone 1" })
-  emailVerificationConfirm(): never {
-    throw new NotImplementedException("Email verification is not implemented in Milestone 1");
+  @HttpCode(200)
+  @ApiOperation({ summary: "Mark the email verified with a single-use token" })
+  emailVerificationConfirm(@Body(new ZodValidationPipe(emailVerificationConfirmSchema)) body: EmailVerificationConfirmInput) {
+    return this.accounts.confirmVerification(body);
   }
 
   @Post("password-reset/request")
-  @ApiOperation({ summary: "Not implemented in Milestone 1" })
-  passwordResetRequest(): never {
-    throw new NotImplementedException("Password reset is not implemented in Milestone 1");
+  @HttpCode(202)
+  @ApiOperation({
+    summary: "Queue a reset message when the email matches an account",
+    description: "Always returns ok. A missing account does not send mail and is not disclosed.",
+  })
+  passwordResetRequest(@Body(new ZodValidationPipe(passwordResetRequestSchema)) body: PasswordResetRequestInput) {
+    return this.accounts.requestPasswordReset(body);
   }
 
   @Post("password-reset/confirm")
-  @ApiOperation({ summary: "Not implemented in Milestone 1" })
-  passwordResetConfirm(): never {
-    throw new NotImplementedException("Password reset is not implemented in Milestone 1");
+  @HttpCode(200)
+  @ApiOperation({ summary: "Set a new password and revoke existing sessions" })
+  passwordResetConfirm(@Body(new ZodValidationPipe(passwordResetConfirmSchema)) body: PasswordResetConfirmInput) {
+    return this.accounts.confirmPasswordReset(body);
   }
 
   @Post("totp/setup")

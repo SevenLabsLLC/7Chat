@@ -1,4 +1,6 @@
 import type {
+  AdminCommunityRow,
+  AdminUserRow,
   ApiErrorBody,
   AuthSession,
   CommunityDetail,
@@ -36,8 +38,11 @@ import type {
   CreateInviteInput,
   CreateMessageInput,
   CreatePollInput,
+  EmailVerificationConfirmInput,
   LoginInput,
   NotificationPreferenceInput,
+  PasswordResetConfirmInput,
+  PasswordResetRequestInput,
   RegisterInput,
   ReplaceOverridesInput,
   RoleBodyInput,
@@ -91,6 +96,43 @@ export class SevenChatClient {
 
   me(): Promise<{ user: PublicUser }> {
     return this.request<{ user: PublicUser }>("/api/v1/auth/me");
+  }
+
+  requestEmailVerification(): Promise<{ ok: true; alreadyVerified: boolean }> {
+    return this.request("/api/v1/auth/email-verification/request", { method: "POST" });
+  }
+
+  confirmEmailVerification(input: EmailVerificationConfirmInput): Promise<{ ok: true }> {
+    return this.request("/api/v1/auth/email-verification/confirm", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  requestPasswordReset(input: PasswordResetRequestInput): Promise<{ ok: true }> {
+    return this.request("/api/v1/auth/password-reset/request", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  confirmPasswordReset(input: PasswordResetConfirmInput): Promise<{ ok: true }> {
+    return this.request("/api/v1/auth/password-reset/confirm", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  adminUsers(): Promise<{ users: AdminUserRow[] }> {
+    return this.request("/api/v1/admin/users");
+  }
+
+  adminCommunities(): Promise<{ communities: AdminCommunityRow[] }> {
+    return this.request("/api/v1/admin/communities");
+  }
+
+  revokeUserSessions(userId: string): Promise<{ ok: true; revoked: number }> {
+    return this.request(`/api/v1/admin/users/${userId}/revoke-sessions`, { method: "POST" });
   }
 
   updateProfile(input: UpdateProfileInput): Promise<PublicUser> {

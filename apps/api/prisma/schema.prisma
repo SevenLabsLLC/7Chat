@@ -63,6 +63,7 @@ model User {
   displayName             String
   passwordHash            String
   emailVerifiedAt         DateTime?
+  staff                   Boolean                  @default(false)
   bio                     String                   @default("")
   status                  PresencePreference       @default(online)
   customStatus            String?
@@ -117,7 +118,7 @@ model Session {
   @@index([expiresAt])
 }
 
-/// Storage only. No sender writes these rows yet.
+/// Single-use email verification secret. Only the SHA-256 hash is stored.
 model EmailVerificationToken {
   id        String    @id @default(cuid())
   userId    String
@@ -130,7 +131,7 @@ model EmailVerificationToken {
   @@index([userId])
 }
 
-/// Storage only. Password reset is not implemented.
+/// Single-use password reset secret. Only the SHA-256 hash is stored.
 model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String
@@ -368,6 +369,20 @@ model Mention {
 
   @@unique([messageId, userId])
   @@index([userId])
+}
+
+/// Queued mail. The worker marks sentAt after the configured transport accepts it.
+/// Without SMTP_URL the transport is the row itself: nothing is handed to an inbox.
+model OutboundEmail {
+  id        String    @id @default(cuid())
+  toAddress String
+  subject   String
+  textBody  String
+  kind      String
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([toAddress, createdAt])
 }
 
 model ReadState {
