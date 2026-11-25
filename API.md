@@ -88,6 +88,11 @@ These routes require a staff session. Anyone else gets `403`. No session gets `4
 - `GET /api/v1/admin/users` returns the latest 100 accounts. Password hashes are not included.
 - `GET /api/v1/admin/communities` returns the latest 100 communities with owner username and member count.
 - `POST /api/v1/admin/users/:id/revoke-sessions` revokes that account's live sessions.
+- `GET /api/v1/admin/reports` returns the latest 100 message and user reports.
+- `POST /api/v1/admin/reports/:id/review` marks one report reviewed. Reviewing it again stays reviewed and does not write a second audit row.
+- `GET /api/v1/admin/audit` returns the latest 100 audit events across communities.
+
+Staff sign-in is the same session as the rest of the API. TOTP is not implemented, so these routes do not require admin MFA.
 
 ## Auth that returns 501
 
@@ -141,11 +146,11 @@ A block in either direction rejects a new request and a direct message.
 
 `POST /api/v1/communities/:id/leave` removes the member. The owner gets 409.
 
-`GET /api/v1/communities/:id/members` returns members with live presence.
+`GET /api/v1/communities/:id/members` returns members with live presence. Each member includes `timeoutUntil`, or null when they are not timed out. `owner` is true for the community owner.
 
 Categories: `POST /api/v1/communities/:id/categories` with `{ "name" }`, `PATCH` and `DELETE` on `.../categories/:categoryId`. These require `ManageChannels`.
 
-Channels: `POST /api/v1/communities/:id/channels` with `name`, optional `topic`, `categoryId`, `type` (`text` or `forum`, default `text`), and `private`. `private: true` writes a channel override that denies `ViewChannel` and `SendMessages` for the default role. `PATCH` and `DELETE` use `.../channels/:channelId`. A forum channel does not accept normal channel messages. Its posts are under `/api/v1/channels/:channelId/posts`. Channel summaries include `type`.
+Channels: `POST /api/v1/communities/:id/channels` with `name`, optional `topic`, `categoryId`, `type` (`text` or `forum`, default `text`), and `private`. `private: true` writes a channel override that denies `ViewChannel` and `SendMessages` for the default role. `PATCH` and `DELETE` use `.../channels/:channelId`. A forum channel does not accept normal channel messages. Its posts are under `/api/v1/channels/:channelId/posts`. Channel summaries include `type` and `slowModeSeconds`. `slowModeSeconds` is 0 until a moderator sets it. Only text channels enforce it.
 
 `PUT /api/v1/communities/:id/channels/:channelId/overrides` replaces overrides. Each item is `{ targetType: "role" | "member", targetId, allow: string[], deny: string[] }`. This requires `ManageChannels`. A non-owner cannot grant a permission they do not hold, and cannot grant `Administrator`.
 
@@ -153,7 +158,9 @@ Roles: `GET` and `POST /api/v1/communities/:id/roles`, `PATCH` and `DELETE .../r
 
 Invites: `POST /api/v1/communities/:id/invites` with optional `maxUses` and `expiresInSeconds`, `GET` the active list, `DELETE .../invites/:inviteId` revokes. These require `CreateInvite`, which the owner has and the default role does not.
 
-Permission names: `ViewCommunity`, `SendMessages`, `ManageChannels`, `ManageCommunity`, `ManageRoles`, `ModerateMembers`, `Administrator`, `ViewChannel`, `CreateInvite`.
+Permission names: `ViewCommunity`, `SendMessages`, `ManageChannels`, `ManageCommunity`, `ManageRoles`, `ModerateMembers`, `Administrator`, `ViewChannel`, `CreateInvite`, `ViewAuditLog`.
+
+`ViewAuditLog` reads the community audit log. It does not grant warn, timeout, kick, ban, slow mode, or keyword edits. Those need `ModerateMembers`. The owner has every bit.
 
 ## Messages
 
@@ -274,6 +281,44 @@ The grant allows joining that one room, publishing, and subscribing. It does not
 
 Voice channels reject message writes with `400`. Camera, screen share, mute, deafen, and the quality preset are applied in the browser with the LiveKit client. The preset is a capture setting (resolution and simulcast layers). Adaptive bitrate is not enabled. There is no TURN server in this API.
 
+## Moderation
+
+These routes require a session. Permission failures are `403`. Validation failures are `400`. Moderation writes share a per-user limit (`MODERATION_RATE_LIMIT_MAX` per `MODERATION_RATE_LIMIT_WINDOW_SECONDS`, default 30 per 60 seconds). Reports use `REPORT_RATE_LIMIT_MAX` per `REPORT_RATE_LIMIT_WINDOW_SECONDS`, default 10 per 60 seconds. Both send `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` on `429`. If Redis is down, the counter is process-local.
+
+A caller with `ModerateMembers` cannot target themselves. A non-owner cannot warn, timeout, kick, or ban the owner. Assigning a role still refuses a permission the caller does not hold, including when the target is the caller, and still refuses `Administrator` unless the caller is the owner.
+
+Every completed action below writes an audit row. `GET /api/v1/communities/:id/audit` returns the latest 100 for callers with `ViewAuditLog`.
+
+`GET /api/v1/moderation/warnings` lists warnings for the signed-in account.
+
+`GET /api/v1/moderation/bans` lists that account's active bans, including an appeal if one was filed.
+
+`POST /api/v1/communities/:id/warnings` with `{ userId, reason }` creates a warning. `201`.
+
+`POST /api/v1/communities/:id/timeouts` with `{ userId, until, reason }` sets the timeout. `until` is an ISO timestamp in the future, at most 28 days ahead. A timed-out member receives `403` on channel messages, thread messages, message edits, forum posts, and forum replies in that community. Direct messages are not covered by the community timeout.
+
+`POST /api/v1/communities/:id/kicks` with `{ userId, reason }` removes membership. The person can join again with an invite, or by joining a public community.
+
+`POST /api/v1/communities/:id/bans` with `{ userId, reason }` stores the ban, removes membership when they are a member, and blocks the next join. An existing active ban is `409`.
+
+`POST /api/v1/communities/:id/unbans` with `{ userId, reason? }` lifts the active ban.
+
+`POST /api/v1/communities/:id/appeals` with `{ body }` is the banned account's one appeal. A second appeal for the same ban is `409`. The caller does not need to still be a member.
+
+`GET /api/v1/communities/:id/appeals` lists appeals for a moderator.
+
+`POST /api/v1/communities/:id/appeals/:appealId/accept` sets the appeal to accepted and lifts the ban. The person is not re-added as a member.
+
+`POST /api/v1/communities/:id/appeals/:appealId/deny` keeps the ban.
+
+`PUT /api/v1/communities/:id/channels/:channelId/slow-mode` with `{ seconds }` sets the wait for a text channel. `seconds` is 0–21600. A forum or voice channel is `400`. The server compares the author's previous message in that conversation. A message inside the window is `429` with `Slow mode is active on this channel`.
+
+`GET /api/v1/communities/:id/keywords`, `POST` with `{ phrase }`, and `DELETE /api/v1/communities/:id/keywords/:keywordId` manage the list. Phrases are stored lowercase, 2–40 characters. A channel message, thread message, edit, forum post, or forum reply whose text contains a phrase is `400` with `This message was blocked by a community keyword`. The message row is not created. The audit action is `keyword_block`. This is not a machine-learning moderator.
+
+`POST /api/v1/reports` with `{ targetType: "message", messageId, reason }` or `{ targetType: "user", userId, communityId?, reason }`. A message report requires that the caller can read the message. A user cannot report their own message or themselves. `communityId` on a user report requires membership. `201`.
+
+Audit action names: `member_warn`, `member_timeout`, `member_kick`, `member_ban`, `member_unban`, `ban_rejoin_blocked`, `ban_appeal_submit`, `ban_appeal_accept`, `ban_appeal_deny`, `slow_mode_update`, `keyword_add`, `keyword_remove`, `keyword_block`, `report_create`, `report_review`.
+
 ## Still not in this API
 
-Bots, moderation actions, browser push, notification email, malware scanning, and an encryption API. Staff can list accounts and communities and revoke sessions. That is not a moderation product. Message bodies and attachment bytes are not end-to-end encrypted. Media through LiveKit is not end-to-end encrypted. Profile media upload is still `501`. TURN, stage channels, AFK channels, and push-to-talk are not implemented.
+Bots, browser push, notification email, malware scanning, anti-raid scoring, and an encryption API. Staff can list accounts, communities, reports, and audit events, and can revoke sessions and mark a report reviewed. That is not a trust-and-safety case system. Message bodies and attachment bytes are not end-to-end encrypted. Media through LiveKit is not end-to-end encrypted. Profile media upload is still `501`. TURN, stage channels, AFK channels, and push-to-talk are not implemented. TOTP and WebAuthn are not implemented, including for staff.

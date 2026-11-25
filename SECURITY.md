@@ -23,7 +23,13 @@ Threat model: protect account passwords and session secrets, and authorize every
 - Search only queries conversation ids the caller can read. An empty readable set returns no hits.
 - Direct messages are refused when either person has blocked the other. Group and channel reads still require membership or channel permission. Thread reads use the parent conversation's access check.
 - Email verification and password reset tokens are 32 random bytes. Postgres stores SHA-256 only. A reset revokes every live session for that account. The reset request does not say whether the email exists.
-- `staff` is loaded from the user row on each request. Admin routes return 403 for a signed-in account that is not staff. `STAFF_EMAILS` is an environment list applied at startup, not a field the client can send.
+- `staff` is loaded from the user row on each request. Admin routes return 403 for a signed-in account that is not staff. `STAFF_EMAILS` is an environment list applied at startup, not a field the client can send. The staff app does not add a second factor. TOTP is not implemented.
+- Community moderation is checked on the server. `ModerateMembers` is required to warn, timeout, kick, ban, unban, edit the keyword list, set slow mode, and decide an appeal. `ViewAuditLog` is required to read that community's audit log. The web hides those controls, and the API still returns 403 without the bit.
+- A member cannot warn, timeout, kick, or ban themselves. A non-owner cannot do those things to the owner. Assigning a role uses the same grant check as creating one: a non-owner cannot give a permission they do not hold, including to themselves, and cannot grant `Administrator`.
+- A timeout is stored until a timestamp. Sends, edits, forum posts, and forum replies in that community are refused until then. Slow mode on a text channel refuses a second message from the same author inside the window. A community keyword is a case-insensitive substring. A match is not stored as a message, and the attempt is an audit row. None of this is a machine-learning moderator.
+- Bans are checked on public join and invite join. One appeal can be filed per ban. Accepting it clears the ban and writes an audit row.
+- Reports and moderation writes are rate limited per user with the same Redis-or-process-local counter as other limits. A report on a message requires that the caller can read it.
+- Every completed moderation action above writes an `AuditEvent` row. Staff can list recent reports and audit events. Marking a report reviewed is the whole review action.
 - The Android token file helper sets owner read and write only. That is not encrypted device storage. There is no APK in this tree.
 - Helmet is enabled. Content-Security-Policy is off so the Swagger UI can load. That is a gap, not a finished browser policy.
 - Production error responses do not include stack traces.
@@ -36,11 +42,11 @@ Threat model: protect account passwords and session secrets, and authorize every
 - Inbox delivery when `SMTP_URL` is unset. The worker still marks the outbox row sent.
 - A content security policy on the web app.
 - Session rotation on login beyond issuing a new row (old rows remain until they expire or are logged out). Login does not revoke other sessions.
-- Audit logging, security headers on the static web image beyond nginx defaults, and dependency update automation.
+- Audit logging of events other than the moderation actions in Milestone 5. Login, role edits, and message deletes are not audit rows.
 - End-to-end encryption. Message text and attachment bytes are stored in the clear. Do not describe 7Chat as an E2E product.
 - Profile image upload. Avatar and banner fields are URLs the client sends. `POST /api/v1/users/me/media` returns 501. Message attachments are stored separately and are not a scan of those URLs.
 - Malware scanning, browser push, notification email, and quiet-hour enforcement.
-- A separate realtime process, TURN, and moderation actions.
+- A separate realtime process, TURN, machine-learning moderation, a trust-and-safety case system, and anti-raid scoring.
 - Redis rate limits fail open to an in-process counter. A production deployment that needs a hard global limit should treat Redis as required and change this fallback.
 
 ## Reporting

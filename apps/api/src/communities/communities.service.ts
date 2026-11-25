@@ -36,6 +36,7 @@ import type {
 import type { ChannelOverride, Community } from "@prisma/client";
 import { AccessService, type CommunityAccess } from "../access/access.service";
 import { MessagesService } from "../messages/messages.service";
+import { ModerationService } from "../moderation/moderation.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { UsersService } from "../users/users.service";
 
@@ -48,6 +49,7 @@ export class CommunitiesService {
     private readonly access: AccessService,
     private readonly users: UsersService,
     private readonly messages: MessagesService,
+    private readonly moderation: ModerationService,
   ) {}
 
   async listMine(userId: string): Promise<{ communities: CommunitySummary[] }> {
@@ -151,6 +153,7 @@ export class CommunitiesService {
           conversationId: channel.conversation.id,
           unreadCount: unread.get(channel.conversation.id) ?? 0,
           restricted: isRestricted(channel.overrides, access.defaultRoleId),
+          slowModeSeconds: channel.slowModeSeconds,
         },
       ];
     });
@@ -194,6 +197,7 @@ export class CommunitiesService {
     if (community.visibility !== "public") {
       throw new ForbiddenException("This community is private. Use an invite link.");
     }
+    await this.moderation.assertCanJoin(userId, communityId);
     await this.prisma.communityMember.upsert({
       where: { communityId_userId: { communityId, userId } },
       create: { communityId, userId },
@@ -211,6 +215,7 @@ export class CommunitiesService {
     if (invite.maxUses != null && invite.useCount >= invite.maxUses) {
       throw new ForbiddenException("Invite has no uses left");
     }
+    await this.moderation.assertCanJoin(userId, invite.communityId);
     const existing = await this.prisma.communityMember.findUnique({
       where: { communityId_userId: { communityId: invite.communityId, userId } },
     });
@@ -237,7 +242,7 @@ export class CommunitiesService {
 
   async members(userId: string, communityId: string): Promise<{ members: MemberSummary[] }> {
     await this.access.loadCommunity(userId, communityId);
-    const [community, rows, assignments] = await Promise.all([
+    const [community, rows, assignments, timeouts] = await Promise.all([
       this.prisma.community.findUnique({ where: { id: communityId }, select: { ownerId: true } }),
       this.prisma.communityMember.findMany({
         where: { communityId },
@@ -245,9 +250,14 @@ export class CommunitiesService {
         orderBy: { joinedAt: "asc" },
       }),
       this.prisma.roleAssignment.findMany({ where: { communityId }, select: { userId: true, roleId: true } }),
+      this.prisma.memberTimeout.findMany({
+        where: { communityId, until: { gt: new Date() } },
+        select: { userId: true, until: true },
+      }),
     ]);
     if (!community) throw new NotFoundException("Community not found");
     const profiles = await this.users.profilesFor(rows.map((row) => row.user));
+    const timeoutUntil = new Map(timeouts.map((row) => [row.userId, row.until.toISOString()]));
     return {
       members: rows.flatMap((row) => {
         const profile = profiles.get(row.userId);
@@ -257,6 +267,7 @@ export class CommunitiesService {
             user: profile,
             roleIds: assignments.filter((assignment) => assignment.userId === row.userId).map((assignment) => assignment.roleId),
             owner: community.ownerId === row.userId,
+            timeoutUntil: timeoutUntil.get(row.userId) ?? null,
           },
         ];
       }),
@@ -456,7 +467,7 @@ export class CommunitiesService {
   }
 
   async assignRoles(userId: string, communityId: string, targetUserId: string, input: AssignRolesInput) {
-    await this.access.assertCommunity(userId, communityId, Permission.ManageRoles);
+    const access = await this.access.assertCommunity(userId, communityId, Permission.ManageRoles);
     const member = await this.prisma.communityMember.findUnique({
       where: { communityId_userId: { communityId, userId: targetUserId } },
     });
@@ -466,6 +477,9 @@ export class CommunitiesService {
     });
     if (roles.length !== new Set(input.roleIds).size) {
       throw new BadRequestException("One or more roles are not assignable in this community");
+    }
+    for (const role of roles) {
+      assertGrant(access, role.allow);
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.roleAssignment.deleteMany({ where: { communityId, userId: targetUserId } });

@@ -31,6 +31,8 @@ export function App() {
         <Route path="/dm/:conversationId" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="/c/:communityId" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="/c/:communityId/settings" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/c/:communityId/moderation" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/c/:communityId/audit" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="/c/:communityId/channels/:channelId" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

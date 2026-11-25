@@ -1,6 +1,6 @@
 # Roadmap
 
-Status below describes the code in this repository. Milestone 1 and Milestone 2 record what those releases shipped. Milestone 3 is the current product. A checked item is in the tree. Unchecked items are not built.
+Status below describes the code in this repository. Milestone 1 and Milestone 2 record what those releases shipped. Milestone 5 is the current product. A checked item is in the tree. Unchecked items are not built.
 
 ## Milestone 1 — Foundation
 
@@ -84,17 +84,35 @@ Status: the token API, web controls, and Compose LiveKit profile below are in th
 - [ ] TURN. The LiveKit profile publishes UDP ports for a local network and does not configure a TURN server
 - [ ] Stage channels, AFK channels, and push-to-talk
 
+## Milestone 5 — Moderation
+
+Status: the items below are implemented and covered by integration tests that were run, plus a browser pass of a timeout and a staff report. A checked item is what the code does. Keyword matching is a case-insensitive substring list. It is not machine-learning moderation. Reports are a queue. There is no trust-and-safety case system. TOTP is still not implemented, so the staff app does not claim admin MFA.
+
+- [x] Warnings. A member with `ModerateMembers` can warn another member. The warned account can read their warnings at `GET /api/v1/moderation/warnings`
+- [x] Timeouts until a timestamp, at most 28 days ahead. A timed-out member cannot send, edit, or post in that community until the timestamp. Direct messages are outside the community timeout. Tests refuse the channel send
+- [x] Kicks remove membership and role assignments. The person can rejoin with an invite
+- [x] Bans store a reason, remove membership, and block public join and invite join until the ban is lifted. Unban is a separate action
+- [x] One appeal per ban. A moderator can accept or deny it. Accept lifts the ban. The person is not put back into the member list automatically
+- [x] Slow mode on a text channel: seconds between that author's messages, enforced on the server. Zero turns it off. Forum and voice channels do not use it
+- [x] Community keyword list. A matching channel message, thread message, forum post, or forum reply is rejected and the attempt is written to the audit log. The message is not stored
+- [x] Reports on a message the caller can read, or on another user. Staff can list the latest 100 and mark one reviewed
+- [x] Audit log for the actions above, including a blocked keyword and a blocked rejoin. Members with `ViewAuditLog` can read their community. Staff can read a cross-community list
+- [x] The owner cannot be warned, timed out, kicked, or banned by a non-owner. A person cannot take those actions on themselves. Assigning a role checks the same grant rule as creating one: a non-owner cannot hand out a permission they do not hold, including to themselves
+- [x] Staff app keeps the user list, community list, and session revoke, and adds the report queue and the audit list. Every staff route still requires the server staff flag
+- [x] Web controls for those actions sit in the community UI and are hidden without the permission. Dark stays the default theme. A narrow viewport still uses the drawer
+- [x] Zod on the new bodies. Moderation writes and report creation are rate limited per user
+
 ## Later, not in this milestone
 
-- Moderation product features
 - Bots and a public API for them
 - Meilisearch. Message search is Postgres full-text for now
 - Browser push, notification email, and quiet-hour enforcement
 - Malware scanning. The scan hook records `not_scanned` only
 - PWA offline shell
 - Android device UI and an APK. The JVM bearer client is already in `apps/android`
+- Anti-raid scoring
 - End-to-end encryption is not claimed. Message text is stored in Postgres in the clear
 
 ## Explicitly still out of scope
 
-Moderation tools, bots, an Android device binary, a service worker, and web push. The staff app lists accounts and revokes sessions; it is not a moderation product. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work above.
+Bots, slash commands, an Android device binary, a service worker, and web push. TOTP, WebAuthn, and profile image upload still return 501. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work above. The keyword list is not a classifier, and the report queue is not a case system.

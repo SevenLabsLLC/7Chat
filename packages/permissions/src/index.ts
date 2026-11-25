@@ -13,6 +13,8 @@ export const Permission = {
   Administrator: 1n << 6n,
   ViewChannel: 1n << 7n,
   CreateInvite: 1n << 8n,
+  /** Read the community audit log. This does not grant moderation actions. */
+  ViewAuditLog: 1n << 9n,
 } as const;
 
 export type PermissionName = keyof typeof Permission;

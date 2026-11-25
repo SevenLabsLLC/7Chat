@@ -356,3 +356,67 @@ export const channelIdParamSchema = z.object({
 });
 
 export type VoiceStateInput = z.infer<typeof voiceStateSchema>;
+
+const reasonSchema = z.string().trim().min(1).max(500);
+
+export const warnMemberSchema = z.object({
+  userId: z.string().min(1).max(40),
+  reason: reasonSchema,
+});
+
+export const timeoutMemberSchema = z.object({
+  userId: z.string().min(1).max(40),
+  until: z.string().datetime(),
+  reason: reasonSchema,
+});
+
+export const kickMemberSchema = z.object({
+  userId: z.string().min(1).max(40),
+  reason: reasonSchema,
+});
+
+export const banMemberSchema = z.object({
+  userId: z.string().min(1).max(40),
+  reason: reasonSchema,
+});
+
+export const unbanMemberSchema = z.object({
+  userId: z.string().min(1).max(40),
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+
+export const appealBodySchema = z.object({
+  body: z.string().trim().min(1).max(1000),
+});
+
+export const slowModeSchema = z.object({
+  seconds: z.number().int().min(0).max(21600),
+});
+
+export const keywordSchema = z.object({
+  phrase: z.string().trim().min(2).max(40),
+});
+
+export const createReportSchema = z.discriminatedUnion("targetType", [
+  z.object({
+    targetType: z.literal("message"),
+    messageId: z.string().min(1).max(40),
+    reason: reasonSchema,
+  }),
+  z.object({
+    targetType: z.literal("user"),
+    userId: z.string().min(1).max(40),
+    communityId: z.string().min(1).max(40).optional(),
+    reason: reasonSchema,
+  }),
+]);
+
+export type WarnMemberInput = z.infer<typeof warnMemberSchema>;
+export type TimeoutMemberInput = z.infer<typeof timeoutMemberSchema>;
+export type KickMemberInput = z.infer<typeof kickMemberSchema>;
+export type BanMemberInput = z.infer<typeof banMemberSchema>;
+export type UnbanMemberInput = z.infer<typeof unbanMemberSchema>;
+export type AppealBodyInput = z.infer<typeof appealBodySchema>;
+export type SlowModeInput = z.infer<typeof slowModeSchema>;
+export type KeywordInput = z.infer<typeof keywordSchema>;
+export type CreateReportInput = z.infer<typeof createReportSchema>;

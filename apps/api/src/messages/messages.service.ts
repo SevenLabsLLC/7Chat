@@ -13,6 +13,7 @@ import type { ConversationDetail, ConversationSummary, MessagePage, MessageView 
 import type { CreateConversationInput, CreateMessageInput } from "@7chat/validation";
 import { AccessService, type ConversationAccess } from "../access/access.service";
 import { API_ENV } from "../env";
+import { ModerationService } from "../moderation/moderation.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
@@ -31,6 +32,7 @@ export class MessagesService {
     private readonly redis: RedisService,
     private readonly presenter: MessagePresenter,
     private readonly notifications: NotificationsService,
+    private readonly moderation: ModerationService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -160,6 +162,7 @@ export class MessagesService {
     if (access.channelType === "forum" && access.kind !== "thread") {
       throw new BadRequestException("Forum channels use posts, not channel messages");
     }
+    await this.moderation.assertCanSend(userId, access, input.content?.trim() ?? "");
     const limit = await this.redis.hit(
       `msg:${userId}`,
       this.env.MESSAGE_RATE_LIMIT_MAX,
@@ -267,6 +270,7 @@ export class MessagesService {
     const existing = await this.requireMessage(conversationId, messageId);
     if (existing.deletedAt) throw new BadRequestException("That message was deleted");
     if (existing.authorId !== userId) throw new ForbiddenException("You can only edit your own messages");
+    await this.moderation.assertCanEdit(userId, access, content);
     const mentioned = await this.lookupMentions(content);
     await this.prisma.$transaction(async (tx) => {
       await tx.mention.deleteMany({ where: { messageId } });

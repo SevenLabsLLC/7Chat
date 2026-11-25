@@ -1,5 +1,5 @@
 import type { PresenceStatus } from "@7chat/types";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,7 +54,8 @@ export function ProfilePanel() {
   }
 
   return (
-    <form onSubmit={(event) => void save(event)} className="mx-auto w-full max-w-xl px-4 py-6">
+    <div className="mx-auto w-full max-w-xl px-4 py-6">
+    <form onSubmit={(event) => void save(event)}>
       <h1 className="text-2xl font-semibold">Profile</h1>
       <p className="mt-1 text-sm text-muted">@{user.username}</p>
       {bannerUrl ? <img src={bannerUrl} alt="" className="mt-4 h-28 w-full rounded-md object-cover" /> : null}
@@ -115,5 +116,77 @@ export function ProfilePanel() {
         {pending ? "Saving…" : "Save profile"}
       </Button>
     </form>
+    <AccountRecords />
+    </div>
+  );
+}
+
+function AccountRecords() {
+  const queryClient = useQueryClient();
+  const warnings = useQuery({ queryKey: ["my-warnings"], queryFn: () => api.myWarnings() });
+  const bans = useQuery({ queryKey: ["my-bans"], queryFn: () => api.myBans() });
+  const [body, setBody] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <div className="mt-8 space-y-6">
+      <section>
+        <h2 className="text-lg font-semibold">Warnings</h2>
+        {warnings.isLoading ? <p className="mt-2 text-sm text-muted">Loading warnings…</p> : null}
+        {warnings.data?.warnings.length === 0 ? <p className="mt-2 text-sm text-muted">No warnings.</p> : null}
+        <ul className="mt-2 space-y-2">
+          {warnings.data?.warnings.map((warning) => (
+            <li key={warning.id} className="rounded-md border px-3 py-2 text-sm">
+              <p className="font-medium">{warning.communityName}</p>
+              <p>{warning.reason}</p>
+              <p className="text-xs text-muted">From {warning.actorUsername}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h2 className="text-lg font-semibold">Bans</h2>
+        {bans.data?.bans.length === 0 ? <p className="mt-2 text-sm text-muted">No active bans.</p> : null}
+        <ul className="mt-2 space-y-3">
+          {bans.data?.bans.map((ban) => (
+            <li key={ban.id} className="rounded-md border px-3 py-2 text-sm">
+              <p className="font-medium">{ban.communityName}</p>
+              <p>{ban.reason}</p>
+              {ban.appeal ? <p className="mt-1 text-xs text-muted">Appeal {ban.appeal.status}</p> : null}
+              {!ban.appeal ? (
+                <form
+                  className="mt-2 space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    setError(null);
+                    void api
+                      .submitAppeal(ban.communityId, { body })
+                      .then(() => {
+                        setBody("");
+                        return queryClient.invalidateQueries({ queryKey: ["my-bans"] });
+                      })
+                      .catch((caught: unknown) => setError(errorText(caught, "The appeal was not submitted.")));
+                  }}
+                >
+                  <textarea
+                    value={body}
+                    onChange={(event) => setBody(event.target.value)}
+                    maxLength={1000}
+                    rows={3}
+                    aria-label="Appeal"
+                    placeholder="Why should this ban be lifted?"
+                    className="w-full rounded-md border bg-surface px-3 py-2 text-sm"
+                  />
+                  <Button type="submit" size="sm" disabled={body.trim().length === 0}>
+                    Submit appeal
+                  </Button>
+                </form>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
+      </section>
+    </div>
   );
 }
