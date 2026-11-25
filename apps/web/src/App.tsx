@@ -17,6 +17,9 @@ export function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="/discover" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/search" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/notifications" element={<RequireAuth><Workspace /></RequireAuth>} />
+        <Route path="/bookmarks" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="/profile" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="/invite/:code" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="/dm/:conversationId" element={<RequireAuth><Workspace /></RequireAuth>} />

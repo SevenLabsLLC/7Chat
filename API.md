@@ -88,7 +88,7 @@ Auth routes, including the 501s, share a per-IP limit (`AUTH_RATE_LIMIT_MAX` per
 
 `GET /api/v1/users/:username` returns a public profile. `status` is the live presence value. `preference` is the saved status. Email is not included.
 
-`POST /api/v1/users/me/media` returns `501`. Object storage upload is not implemented. Set `avatarUrl` or `bannerUrl` instead.
+`POST /api/v1/users/me/media` returns `501`. Profile image upload is not implemented. Set `avatarUrl` or `bannerUrl` instead. Message attachments are a different route and are described below.
 
 ## Friends
 
@@ -125,7 +125,7 @@ A block in either direction rejects a new request and a direct message.
 
 Categories: `POST /api/v1/communities/:id/categories` with `{ "name" }`, `PATCH` and `DELETE` on `.../categories/:categoryId`. These require `ManageChannels`.
 
-Channels: `POST /api/v1/communities/:id/channels` with `name`, optional `topic`, `categoryId`, and `private`. `private: true` writes a channel override that denies `ViewChannel` and `SendMessages` for the default role. `PATCH` and `DELETE` use `.../channels/:channelId`.
+Channels: `POST /api/v1/communities/:id/channels` with `name`, optional `topic`, `categoryId`, `type` (`text` or `forum`, default `text`), and `private`. `private: true` writes a channel override that denies `ViewChannel` and `SendMessages` for the default role. `PATCH` and `DELETE` use `.../channels/:channelId`. A forum channel does not accept normal channel messages. Its posts are under `/api/v1/channels/:channelId/posts`. Channel summaries include `type`.
 
 `PUT /api/v1/communities/:id/channels/:channelId/overrides` replaces overrides. Each item is `{ targetType: "role" | "member", targetId, allow: string[], deny: string[] }`. This requires `ManageChannels`. A non-owner cannot grant a permission they do not hold, and cannot grant `Administrator`.
 
@@ -147,11 +147,15 @@ Direct messages, group conversations, and text channels share one message table.
 
 `GET /api/v1/conversations/:id/messages?cursor=&limit=` returns a page of up to `limit` messages (default 50, max 100), oldest first inside the page. `nextCursor` is the id to pass to load older messages, or null. The cursor message itself is not repeated.
 
-`POST /api/v1/conversations/:id/messages` with `{ "content", "replyToId": null }`. Content is 1–4000 characters of markdown source. The response returns that source, not HTML. `@username` mentions that match an account are stored and returned on `mentions`. Sends are rate limited.
+`POST /api/v1/conversations/:id/messages` with `{ "content", "replyToId": null, "attachmentIds": [] }`. Content is markdown source, up to 4000 characters. An attachment-only message may omit content. The response returns that source, not HTML. `@username` mentions that match an account are stored and returned on `mentions`. Sends are rate limited. A forum channel's conversation rejects this route.
+
+Each message also returns `attachments`, `reactions`, `poll`, `thread`, and `bookmarked`. `reactions` are `{ emoji, count, userIds }`. `thread` is `{ id, replyCount, unreadCount }` or null. `bookmarked` is true only for the caller.
 
 `PATCH /api/v1/conversations/:id/messages/:messageId` edits your own message. `DELETE` soft-deletes it. The API then returns `content: null` and `deleted: true`. The channel owner can delete someone else's message.
 
-`POST /api/v1/conversations/:id/read` with optional `{ "messageId" }` moves the read cursor. Unread counts are messages from other people after that cursor.
+`POST /api/v1/conversations/:id/read` with optional `{ "messageId" }` moves the read cursor. Unread counts are messages from other people after that cursor. Thread conversations use the same route and the same read-state rows.
+
+`PUT /api/v1/conversations/:id/mute` with `{ "muted": true | false }` stores a per-conversation mute. A mute suppresses mention and reply notifications for that conversation and for threads started from its messages. It does not hide the messages. `GET` conversation includes `muted`.
 
 A caller who is not a member of a direct or group conversation gets 403. A caller who cannot view a channel gets 403, including a member of the community who lacks `ViewChannel`.
 
@@ -163,8 +167,75 @@ The handshake must carry the session cookie or `auth.token` / `Authorization: Be
 
 Client events: `community:join` `{ communityId }`, `conversation:join` and `conversation:leave` `{ conversationId }`, `typing:start` `{ conversationId }`, `presence:ping`.
 
-Server events: `ready` `{ userId }`, `message:create` and `message:update` `{ message }`, `message:delete` `{ conversationId, messageId }`, `typing` `{ conversationId, userId, displayName, active }`, `presence` `{ userId, status, customStatus }`, `realtime:error` `{ message }`.
+Server events: `ready` `{ userId }`, `message:create` and `message:update` `{ message }`, `message:delete` `{ conversationId, messageId }`, `reaction:update` `{ conversationId, messageId, reactions }`, `poll:update` `{ conversationId, messageId, actorId, optionId, poll }`, `thread:update` `{ parentConversationId, parentMessageId, threadId, replyCount, authorId }`, `notification:create` `{ notification }`, `typing` `{ conversationId, userId, displayName, active }`, `presence` `{ userId, status, customStatus }`, `realtime:error` `{ message }`.
+
+`poll:update` omits `myOptionId`. The client that cast the vote applies `optionId` when `actorId` is itself. Other clients keep their own vote and replace the counts.
+
+## Attachments
+
+`POST /api/v1/conversations/:id/attachments` is `multipart/form-data` with a field named `file`. The caller must be allowed to send in that conversation. Allowed types, checked against the declared type, the extension, and the bytes: `image/jpeg`, `image/png`, `image/gif`, `image/webp`, `application/pdf`, `text/plain`. Larger than `ATTACHMENT_MAX_BYTES` (default 8 MiB) is `400`. Uploads are rate limited per user.
+
+The response is `{ id, filename, contentType, sizeBytes, scanStatus, url }`. `scanStatus` is always `not_scanned`. Passing the file to `AttachmentScanner` records that no malware scan ran. Do not treat the file as clean.
+
+`GET /api/v1/attachments/:id` streams the bytes after a read check. Until the file is attached to a message, only the uploader can download it. After that, the caller must be able to read the conversation. If the row stores a `communityId`, it must match the conversation's community, so a file from another community is `403`. A soft-deleted message does not serve its files. Images are `Content-Disposition: inline`. Other types are attachments. `X-Content-Type-Options: nosniff` is set.
+
+Storage is the local directory `UPLOAD_DIR` when `STORAGE_DRIVER=local` (the default). `STORAGE_DRIVER=s3` uses `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and optional `S3_ENDPOINT` / `S3_FORCE_PATH_STYLE`. The API refuses to boot if `s3` is selected and the bucket or keys are missing. This environment used local storage.
+
+Send the returned ids on `POST /api/v1/conversations/:id/messages` as `attachmentIds` (max 4). An id from a different conversation, a different owner, or an already attached file is `400`.
+
+## Reactions
+
+`PUT /api/v1/conversations/:id/messages/:messageId/reactions` with `{ "emoji" }` adds your reaction. `DELETE` with the same body removes it. Both require permission to send in the conversation. A deleted message is rejected. The response and the `reaction:update` event are `{ conversationId, messageId, reactions }`.
+
+## Threads
+
+`POST /api/v1/conversations/:id/messages/:messageId/threads` with `{ "content" }` starts a thread on that message, or posts into the thread if one already exists. The parent conversation must be readable and writable, and it cannot itself be a thread or a forum channel. The response is `{ threadId, message }`. The thread id is a conversation id. Listing and sending messages, and `POST .../read`, work on that id.
+
+`GET /api/v1/conversations/:id/threads` lists threads whose parent message is in that conversation: `{ id, parentMessageId, authorName, starterExcerpt, replyCount, unreadCount }`. Unread uses the same read cursor as other conversations. Someone who cannot read the parent channel or direct message gets `403` on the thread.
+
+## Search
+
+`GET /api/v1/search?q=&scope=&communityId=&limit=`
+
+Postgres `plainto_tsquery('english', q)` against a `tsvector` maintained by a trigger on `Message.content`. Meilisearch is not running. `q` is 1–100 characters. `scope` is `community` or `dm`. `communityId` limits the search to channels in that community and still requires membership. `limit` defaults to 20 and caps at 25. Search is rate limited per user.
+
+Results are only messages in conversations the caller can read: channels where they have `ViewChannel`, threads of those channels, and direct or group conversations they belong to. A blocked direct message is omitted. Deleted messages are omitted. Forum posts are not in this index. Each hit is `{ message, kind, communityId, channelId, conversationId }`.
+
+## Notifications
+
+`GET /api/v1/notifications` returns `{ notifications, unreadCount }`. Kinds are `mention`, `reply`, and `friend_request`. A mention or reply is created only when the recipient can read the conversation and has not muted it. An unread row with the same `groupKey` is updated instead of inserted again. Keys are `mention:<conversationId>`, `reply:<messageId>`, and `friend_request:<actorId>`.
+
+`POST /api/v1/notifications/:id/read` marks one. `POST /api/v1/notifications/read` marks all.
+
+`GET /api/v1/notifications/preferences` and `PATCH` with `quietHoursStart`, `quietHoursEnd`, and `quietHoursZone` (minutes from midnight, or null). The response always includes `quietHoursEnforced: false`, `email: "not_implemented"`, and `browserPush: "not_implemented"`. A `PushSubscription` table exists and nothing writes it. No push service is called and no email is sent.
+
+## Forums
+
+A channel with `type: "forum"` has its own posts.
+
+- `GET /api/v1/channels/:channelId/posts` requires `ViewChannel`
+- `POST /api/v1/channels/:channelId/posts` with `{ title, content }` requires `ViewChannel` and `SendMessages`
+- `GET /api/v1/channels/:channelId/posts/:postId` includes `replies`
+- `POST /api/v1/channels/:channelId/posts/:postId/replies` with `{ content }`
+
+A text channel returns `400` from these routes. A member without `ViewChannel` gets `403`. Content is markdown source. The web renderer escapes HTML before adding tags.
+
+## Polls
+
+`POST /api/v1/conversations/:id/polls` with `{ question, options }` creates a message whose `poll` is set. `options` is 2–8 distinct labels. The caller must be allowed to send. Forum channels reject this.
+
+`POST /api/v1/polls/:id/votes` with `{ optionId }` stores one vote per user. Sending another option replaces the vote. That replacement is allowed until the poll is closed. A closed poll returns `409`. The caller must be allowed to send in the conversation.
+
+`POST /api/v1/polls/:id/close` is the author, or someone with `ManageCommunity` on a channel poll. The response is the poll with counts and `myOptionId` for the caller. `voteChangeAllowed` is false after close.
+
+## Bookmarks
+
+`PUT /api/v1/bookmarks` with `{ messageId }` saves a message the caller can read. A missing message, a deleted message, or a conversation the caller cannot read is `404` or `403`.
+
+`GET /api/v1/bookmarks` lists the caller's saves that they can still read. Each item is `{ message, kind, communityId, channelId, conversationId, savedAt }`.
+
+`DELETE /api/v1/bookmarks/:id` removes the caller's save. `:id` is the message id.
 
 ## Still not in this API
 
-Voice, bots, admin actions, attachments, and an encryption API. Message bodies are plaintext in Postgres.
+Voice, bots, admin actions, browser push, notification email, malware scanning, and an encryption API. Message bodies and attachment bytes are not end-to-end encrypted. Profile media upload is still `501`.

@@ -2,10 +2,14 @@ import type { PublicProfile } from "@7chat/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { ForumPane } from "@/components/forums/ForumPane";
 import { MessagePane } from "@/components/messages/MessagePane";
+import { BookmarksPanel } from "@/components/panels/BookmarksPanel";
 import { DiscoverPanel } from "@/components/panels/DiscoverPanel";
 import { FriendsPanel } from "@/components/panels/FriendsPanel";
+import { NotificationsPanel } from "@/components/panels/NotificationsPanel";
 import { ProfilePanel } from "@/components/panels/ProfilePanel";
+import { SearchPanel } from "@/components/panels/SearchPanel";
 import { SettingsPanel } from "@/components/panels/SettingsPanel";
 import { StatusDot, statusLabel } from "@/components/people/StatusDot";
 import { CommunityRail } from "@/components/shell/CommunityRail";
@@ -86,6 +90,12 @@ function WorkspaceBody() {
     );
   } else if (windowPath("/discover")) {
     main = <DiscoverPanel />;
+  } else if (windowPath("/search")) {
+    main = <SearchPanel />;
+  } else if (windowPath("/notifications")) {
+    main = <NotificationsPanel />;
+  } else if (windowPath("/bookmarks")) {
+    main = <BookmarksPanel />;
   } else if (windowPath("/profile")) {
     main = <ProfilePanel />;
   } else if (communityId && windowPath(`/c/${communityId}/settings`)) {
@@ -96,12 +106,23 @@ function WorkspaceBody() {
     ) : (
       <MessagePane conversationId={conversationId} title={dmTitle} subtitle={conversation.data?.kind === "group" ? "Group conversation" : "Direct message"} />
     );
+  } else if (communityId && channel?.type === "forum") {
+    main = (
+      <ForumPane
+        channelId={channel.id}
+        title={channel.name}
+        subtitle={channel.topic || detail.data?.community.name}
+      />
+    );
   } else if (communityId && channel) {
+    const thread = new URLSearchParams(window.location.search).get("thread");
     main = (
       <MessagePane
+        key={`${channel.conversationId}:${thread ?? ""}`}
         conversationId={channel.conversationId}
         title={channel.name}
         subtitle={channel.topic || (channel.restricted ? "Private channel" : detail.data?.community.name)}
+        initialThreadId={thread}
       />
     );
   } else if (communityId && channelId && detail.data && !channel) {

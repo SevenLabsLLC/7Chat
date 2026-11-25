@@ -18,8 +18,10 @@ Threat model: protect account passwords and session secrets, and authorize every
 - Community and channel reads and writes call `AccessService` on the server. A member without `ViewChannel` cannot list, read, or post in that channel. A member without `ManageRoles` cannot create roles. The web hides buttons it knows about, and the API still returns 403 if those calls are made anyway.
 - Message bodies are validated with Zod and rate limited per user (`MESSAGE_RATE_LIMIT_MAX` per window, default 30 per 10 seconds) with the same Redis-or-process-local behavior as auth limits.
 - Socket.IO rejects the handshake unless the cookie or bearer token resolves to a live session. Bearer wins over the cookie, matching HTTP.
-- Messages are stored as markdown source. The web renderer escapes `<`, `>`, and the other HTML characters before it adds formatting tags, so a message cannot run a script or an event handler. This is not a sanitizer for uploaded files, because uploads do not exist.
-- Direct messages are refused when either person has blocked the other. Group and channel reads still require membership or channel permission.
+- Messages are stored as markdown source. The web renderer escapes `<`, `>`, and the other HTML characters before it adds formatting tags, so a message cannot run a script or an event handler. That escaping does not inspect uploaded bytes.
+- Attachment upload checks the declared type, the extension, and the file signature against an allowlist, and rejects files over `ATTACHMENT_MAX_BYTES`. Uploads and search are rate limited per user with the same Redis-or-process-local counter as messages. Download checks that the caller can read the conversation the file is attached to. A stored `communityId` that does not match that conversation is refused. Images are served inline. Other types use `Content-Disposition: attachment`. Every download sets `X-Content-Type-Options: nosniff`. `scanStatus` stays `not_scanned`. No malware scanner runs.
+- Search only queries conversation ids the caller can read. An empty readable set returns no hits.
+- Direct messages are refused when either person has blocked the other. Group and channel reads still require membership or channel permission. Thread reads use the parent conversation's access check.
 - Helmet is enabled. Content-Security-Policy is off so the Swagger UI can load. That is a gap, not a finished browser policy.
 - Production error responses do not include stack traces.
 - `.env` is gitignored. `.env.example` has local defaults only. The Compose password `7chat` is a development default.
@@ -30,9 +32,10 @@ Threat model: protect account passwords and session secrets, and authorize every
 - A content security policy on the web app.
 - Session rotation on login beyond issuing a new row (old rows remain until they expire or are logged out). Login does not revoke other sessions.
 - Audit logging, security headers on the static web image beyond nginx defaults, and dependency update automation.
-- End-to-end encryption. Message text is stored in Postgres in the clear. Do not describe 7Chat as an E2E product.
-- Object storage. Avatar and banner fields are URLs the client sends. `POST /api/v1/users/me/media` returns 501.
-- A separate realtime process, attachment scanning, and moderation actions.
+- End-to-end encryption. Message text and attachment bytes are stored in the clear. Do not describe 7Chat as an E2E product.
+- Profile image upload. Avatar and banner fields are URLs the client sends. `POST /api/v1/users/me/media` returns 501. Message attachments are stored separately and are not a scan of those URLs.
+- Malware scanning, browser push, notification email, and quiet-hour enforcement.
+- A separate realtime process and moderation actions.
 - Redis rate limits fail open to an in-process counter. A production deployment that needs a hard global limit should treat Redis as required and change this fallback.
 
 ## Reporting

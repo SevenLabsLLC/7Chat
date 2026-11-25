@@ -49,6 +49,15 @@ function HomeSidebar() {
         <NavLink to="/profile" className={linkClass}>
           Profile
         </NavLink>
+        <NavLink to="/notifications" className={linkClass}>
+          Notifications
+        </NavLink>
+        <NavLink to="/bookmarks" className={linkClass}>
+          Saved
+        </NavLink>
+        <NavLink to="/search" className={linkClass}>
+          Search
+        </NavLink>
       </nav>
       <div className="mt-6 flex items-center justify-between px-2">
         <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">Messages</p>
@@ -128,6 +137,12 @@ function CommunitySidebar({ communityId, channelId }: { communityId: string; cha
         <div className="mt-2 flex flex-wrap gap-2 text-xs">
           <button type="button" className="text-accent" onClick={() => navigate(`/c/${communityId}/settings`)}>
             Settings
+          </button>
+          <button type="button" className="text-accent" onClick={() => navigate("/notifications")}>
+            Notifications
+          </button>
+          <button type="button" className="text-accent" onClick={() => navigate(`/search?communityId=${communityId}&scope=community`)}>
+            Search
           </button>
           {permissions.has("ManageChannels") ? (
             <>
@@ -210,6 +225,7 @@ function ChannelGroups({
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate">
+                    {channel.type === "forum" ? "Forum · " : ""}
                     {channel.restricted ? "Private · " : ""}
                     {channel.name}
                   </span>
@@ -330,6 +346,7 @@ function ChannelDialog({
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
   const [isPrivate, setPrivate] = useState(false);
+  const [channelType, setChannelType] = useState<"text" | "forum">("text");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -342,6 +359,7 @@ function ChannelDialog({
         name,
         categoryId: categoryId || null,
         private: isPrivate,
+        type: channelType,
       });
       await queryClient.invalidateQueries({ queryKey: ["community", communityId] });
       setNavOpen(false);
@@ -358,6 +376,16 @@ function ChannelDialog({
       <form onSubmit={(event) => void submit(event)}>
         <Field label="Name">
           <Input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} />
+        </Field>
+        <Field label="Type">
+          <select
+            value={channelType}
+            onChange={(event) => setChannelType(event.target.value === "forum" ? "forum" : "text")}
+            className="h-10 w-full rounded-md border bg-surface px-3 text-sm"
+          >
+            <option value="text">Text</option>
+            <option value="forum">Forum</option>
+          </select>
         </Field>
         <Field label="Category">
           <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className="h-10 w-full rounded-md border bg-surface px-3 text-sm">
