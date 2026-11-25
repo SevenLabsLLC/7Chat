@@ -8,22 +8,25 @@ Implemented when the tests are green:
 
 - Account register, login, logout, and `GET /api/v1/auth/me`
 - Argon2id hashes, httpOnly cookie sessions, bearer token for the same session
-- Profiles, friends, communities, roles, channel overrides, text, direct messages, and group conversations
+- Profiles, friends, communities, roles, channel overrides, text, forum channels, direct messages, and group conversations
+- Attachments (local disk, or S3 when configured), reactions, threads, Postgres message search, in-app notifications, polls, and bookmarks
 - Email verification and password reset through BullMQ and `apps/worker`
 - Staff admin routes and `apps/admin`
+- A JVM bearer client in `apps/android`. There is no APK
 - Socket.IO in `apps/api`, authenticated with the same session. Presence in Redis
-- Zod validation, CORS allowlist, auth and message rate limits
-- Web rail, channels, messages, friends, and direct messages
+- Zod validation, CORS allowlist, auth, message, upload, and search rate limits
+- Web rail, channels, messages, friends, direct messages, and the Milestone 3 controls
 
 Not implemented, even if a file or route exists:
 
 - TOTP and WebAuthn (HTTP 501). Email verification and password reset are implemented
-- An Android APK. `apps/android` is a tested JVM bearer client
-- Object storage upload (`POST /api/v1/users/me/media` returns 501). Avatar and banner are URLs
+- An Android device UI and APK. `apps/android` is a tested JVM bearer client
+- Profile image upload (`POST /api/v1/users/me/media` returns 501). Avatar and banner are URLs. Message attachments are a different route
+- Malware scanning. Attachment rows record `not_scanned`. Do not claim a file was scanned
+- Browser push, notification email, and quiet-hour enforcement. The preference fields exist and are not applied
 - A separate gateway process (`apps/gateway` prints a status and exits)
-- BullMQ (`apps/worker` prints a status and exits)
-- Admin UI, Android app, LiveKit, TURN, Grafana
-- Attachments, reactions, threads, search, voice, moderation actions, bots
+- LiveKit, TURN, Grafana
+- Voice, moderation actions, bots
 - End-to-end encryption. Do not add copy that claims it
 
 If you add a feature, update [ROADMAP.md](ROADMAP.md) and [API.md](API.md) to match what a request actually does.

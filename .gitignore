@@ -18,3 +18,4 @@ blob-report
 .vscode
 .gradle
 apps/android/**/build
+data/

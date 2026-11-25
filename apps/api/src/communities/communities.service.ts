@@ -147,6 +147,7 @@ export class CommunitiesService {
           name: channel.name,
           topic: channel.topic,
           position: channel.position,
+          type: channel.type,
           conversationId: channel.conversation.id,
           unreadCount: unread.get(channel.conversation.id) ?? 0,
           restricted: isRestricted(channel.overrides, access.defaultRoleId),
@@ -296,6 +297,7 @@ export class CommunitiesService {
           categoryId: input.categoryId ?? null,
           name: input.name,
           topic: input.topic ?? "",
+          type: input.type ?? "text",
           position: (last._max.position ?? -1) + 1,
         },
       });
@@ -311,7 +313,7 @@ export class CommunitiesService {
           },
         });
       }
-      return { id: created.id, conversationId: conversation.id };
+      return { id: created.id, conversationId: conversation.id, type: input.type ?? "text" };
     });
     return channel;
   }

@@ -11,26 +11,15 @@ import type { ApiEnv } from "@7chat/config";
 import { Permission, hasPermission } from "@7chat/permissions";
 import type { ConversationDetail, ConversationSummary, MessagePage, MessageView } from "@7chat/types";
 import type { CreateConversationInput, CreateMessageInput } from "@7chat/validation";
-import type { Message, User } from "@prisma/client";
 import { AccessService, type ConversationAccess } from "../access/access.service";
 import { API_ENV } from "../env";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { RedisService } from "../redis/redis.service";
 import { UsersService } from "../users/users.service";
+import { excerpt, messageInclude, MessagePresenter } from "./message-presenter";
 import { parseMentionUsernames } from "./mentions";
-
-const messageInclude = {
-  author: true,
-  mentions: { include: { user: { select: { id: true, username: true } } } },
-  replyTo: { select: { id: true, content: true, deletedAt: true, author: { select: { displayName: true } } } },
-} as const;
-
-type MessageRow = Message & {
-  author: User;
-  mentions: Array<{ userId: string; user: { id: string; username: string } }>;
-  replyTo: { id: string; content: string; deletedAt: Date | null; author: { displayName: string } } | null;
-};
 
 @Injectable()
 export class MessagesService {
@@ -40,6 +29,8 @@ export class MessagesService {
     private readonly users: UsersService,
     private readonly realtime: RealtimeGateway,
     private readonly redis: RedisService,
+    private readonly presenter: MessagePresenter,
+    private readonly notifications: NotificationsService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -57,7 +48,7 @@ export class MessagesService {
     });
     memberships.sort((a, b) => b.conversation.updatedAt.getTime() - a.conversation.updatedAt.getTime());
     const users = memberships.flatMap((membership) => membership.conversation.members.map((member) => member.user));
-    const profiles = await this.users.profilesFor(users);
+    const profiles = await this.users.profilesFor(users, userId);
     const unread = await this.unreadMap(
       userId,
       memberships.map((membership) => membership.conversationId),
@@ -100,15 +91,23 @@ export class MessagesService {
       include: { members: { include: { user: true } } },
     });
     if (!conversation) throw new NotFoundException("Conversation not found");
-    const profiles = await this.users.profilesFor(conversation.members.map((member) => member.user));
+    const profiles = await this.users.profilesFor(
+      conversation.members.map((member) => member.user),
+      userId,
+    );
     const unread = await this.unreadMap(userId, [conversationId]);
+    const mute = await this.prisma.conversationMute.findUnique({
+      where: { userId_conversationId: { userId, conversationId } },
+      select: { userId: true },
+    });
     return {
       id: conversation.id,
       kind: conversation.kind,
       name: conversation.name,
       communityId: access.communityId,
       channelId: access.channelId,
-      canSend: access.kind === "channel" ? hasPermission(access.permissions, Permission.SendMessages) : true,
+      canSend: access.channelType === "forum" ? false : hasPermission(access.permissions, Permission.SendMessages),
+      muted: mute != null,
       members: conversation.members.flatMap((member) => {
         const profile = profiles.get(member.userId);
         return profile ? [profile] : [];
@@ -146,13 +145,21 @@ export class MessagesService {
     const hasMore = rows.length > limit;
     const page = (hasMore ? rows.slice(0, limit) : rows).slice().reverse();
     return {
-      messages: await this.presentMany(page),
+      messages: await this.presenter.present(userId, page),
       nextCursor: hasMore ? (page[0]?.id ?? null) : null,
     };
   }
 
-  async create(userId: string, conversationId: string, input: CreateMessageInput): Promise<MessageView> {
+  async create(
+    userId: string,
+    conversationId: string,
+    input: CreateMessageInput,
+    options?: { broadcast?: boolean },
+  ): Promise<MessageView> {
     const access = await this.access.assertConversation(userId, conversationId, "write");
+    if (access.channelType === "forum" && access.kind !== "thread") {
+      throw new BadRequestException("Forum channels use posts, not channel messages");
+    }
     const limit = await this.redis.hit(
       `msg:${userId}`,
       this.env.MESSAGE_RATE_LIMIT_MAX,
@@ -164,29 +171,94 @@ export class MessagesService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+    let replyToAuthorId: string | null = null;
     if (input.replyToId) {
       const reply = await this.prisma.message.findFirst({
         where: { id: input.replyToId, conversationId },
-        select: { id: true },
+        select: { id: true, authorId: true },
       });
       if (!reply) throw new BadRequestException("Reply target is not in this conversation");
+      replyToAuthorId = reply.authorId;
     }
-    const mentioned = await this.lookupMentions(input.content);
-    const created = await this.prisma.message.create({
-      data: {
-        conversationId,
-        authorId: userId,
-        content: input.content,
-        replyToId: input.replyToId ?? null,
-        mentions: { create: mentioned.map((user) => ({ userId: user.id })) },
-      },
+    const attachmentIds = [...new Set(input.attachmentIds ?? [])];
+    if (attachmentIds.length > 0) {
+      const rows = await this.prisma.attachment.findMany({ where: { id: { in: attachmentIds } } });
+      if (rows.length !== attachmentIds.length) {
+        throw new BadRequestException("One or more attachments are not available");
+      }
+      for (const row of rows) {
+        const sameCommunity = (row.communityId ?? null) === (access.communityId ?? null);
+        if (row.ownerId !== userId || row.conversationId !== conversationId || row.messageId || !sameCommunity) {
+          throw new BadRequestException("One or more attachments are not available");
+        }
+      }
+    }
+    const content = input.content?.trim() ?? "";
+    const mentioned = await this.lookupMentions(content);
+    const createdId = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.message.create({
+        data: {
+          conversationId,
+          authorId: userId,
+          content,
+          replyToId: input.replyToId ?? null,
+          mentions: { create: mentioned.map((user) => ({ userId: user.id })) },
+        },
+      });
+      if (attachmentIds.length > 0) {
+        const linked = await tx.attachment.updateMany({
+          where: { id: { in: attachmentIds }, ownerId: userId, conversationId, messageId: null },
+          data: { messageId: created.id },
+        });
+        if (linked.count !== attachmentIds.length) {
+          throw new BadRequestException("One or more attachments are not available");
+        }
+      }
+      await tx.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+      return created.id;
+    });
+    await this.markRead(userId, conversationId, createdId);
+    const view = await this.presentById(userId, conversationId, createdId);
+    await this.notifications.onMessage({
+      conversationId,
+      authorId: userId,
+      authorName: view.author.displayName,
+      messageId: view.id,
+      excerpt: excerpt(content || view.attachments.map((item) => item.filename).join(", ") || "Attachment"),
+      mentionUserIds: view.mentions.map((mention) => mention.userId),
+      replyToId: input.replyToId ?? null,
+      replyToAuthorId,
+      communityId: access.communityId,
+      channelId: access.channelId,
+    });
+    if (options?.broadcast !== false) {
+      const audience = audienceOf(access);
+      this.realtime.messageCreated(view, audience);
+      if (access.kind === "thread" && access.parentMessageId && access.parentConversationId) {
+        const replyCount = await this.prisma.message.count({ where: { conversationId, deletedAt: null } });
+        this.realtime.threadUpdated(
+          {
+            parentConversationId: access.parentConversationId,
+            parentMessageId: access.parentMessageId,
+            threadId: conversationId,
+            replyCount,
+            authorId: userId,
+          },
+          audience,
+        );
+      }
+    }
+    return view;
+  }
+
+  async presentById(userId: string, conversationId: string, messageId: string): Promise<MessageView> {
+    const row = await this.prisma.message.findFirst({
+      where: { id: messageId, conversationId },
       include: messageInclude,
     });
-    await this.prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
-    await this.markRead(userId, conversationId, created.id);
-    const view = (await this.presentMany([created]))[0];
+    if (!row) throw new NotFoundException("Message not found");
+    const view = (await this.presenter.present(userId, [row]))[0];
     if (!view) throw new NotFoundException("Message not found");
-    this.realtime.messageCreated(view, audienceOf(access));
     return view;
   }
 
@@ -196,20 +268,18 @@ export class MessagesService {
     if (existing.deletedAt) throw new BadRequestException("That message was deleted");
     if (existing.authorId !== userId) throw new ForbiddenException("You can only edit your own messages");
     const mentioned = await this.lookupMentions(content);
-    const updated = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       await tx.mention.deleteMany({ where: { messageId } });
-      return tx.message.update({
+      await tx.message.update({
         where: { id: messageId },
         data: {
           content,
           editedAt: new Date(),
           mentions: { create: mentioned.map((user) => ({ userId: user.id })) },
         },
-        include: messageInclude,
       });
     });
-    const view = (await this.presentMany([updated]))[0];
-    if (!view) throw new NotFoundException("Message not found");
+    const view = await this.presentById(userId, conversationId, messageId);
     this.realtime.messageUpdated(view, audienceOf(access));
     return view;
   }
@@ -250,6 +320,20 @@ export class MessagesService {
       update: { lastReadAt, lastReadMessageId },
     });
     return { ok: true as const };
+  }
+
+  async setMuted(userId: string, conversationId: string, muted: boolean) {
+    await this.access.assertConversation(userId, conversationId, "read");
+    if (muted) {
+      await this.prisma.conversationMute.upsert({
+        where: { userId_conversationId: { userId, conversationId } },
+        create: { userId, conversationId },
+        update: {},
+      });
+    } else {
+      await this.prisma.conversationMute.deleteMany({ where: { userId, conversationId } });
+    }
+    return { muted };
   }
 
   async unreadMap(userId: string, conversationIds: string[]): Promise<Map<string, number>> {
@@ -332,42 +416,9 @@ export class MessagesService {
     if (!message) throw new NotFoundException("Message not found");
     return message;
   }
-
-  private async presentMany(rows: MessageRow[]): Promise<MessageView[]> {
-    const profiles = await this.users.profilesFor(rows.map((row) => row.author));
-    return rows.flatMap((row) => {
-      const author = profiles.get(row.authorId);
-      if (!author) return [];
-      const deleted = row.deletedAt != null;
-      return [
-        {
-          id: row.id,
-          conversationId: row.conversationId,
-          author,
-          content: deleted ? null : row.content,
-          deleted,
-          replyTo: row.replyTo
-            ? {
-                id: row.replyTo.id,
-                authorName: row.replyTo.author.displayName,
-                excerpt: row.replyTo.deletedAt ? null : excerpt(row.replyTo.content),
-              }
-            : null,
-          mentions: row.mentions.map((mention) => ({ userId: mention.userId, username: mention.user.username })),
-          createdAt: row.createdAt.toISOString(),
-          editedAt: row.editedAt?.toISOString() ?? null,
-        },
-      ];
-    });
-  }
 }
 
-function audienceOf(access: ConversationAccess): { communityId?: string | null; userIds?: string[] } {
-  if (access.kind === "channel") return { communityId: access.communityId };
+export function audienceOf(access: ConversationAccess): { communityId?: string | null; userIds?: string[] } {
+  if (access.communityId) return { communityId: access.communityId };
   return { userIds: access.memberIds };
-}
-
-function excerpt(content: string): string {
-  const flat = content.replace(/\s+/g, " ").trim();
-  return flat.length > 140 ? `${flat.slice(0, 137)}…` : flat;
 }

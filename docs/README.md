@@ -12,4 +12,4 @@ Product documents live at the repository root so GitHub and agents find them wit
 - [CHANGELOG](../CHANGELOG.md)
 - [AGENTS](../AGENTS.md)
 
-Milestone 3 is the current product: communities, text, mail, and staff tools. The Android device app is not in this tree. Later items are listed in the roadmap.
+Milestone 3 is the current product: accounts, communities, text, the message features in the roadmap, mail, and staff tools. The Android device app is not in this tree. Later items in the roadmap are not implemented.

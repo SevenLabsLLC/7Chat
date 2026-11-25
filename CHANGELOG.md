@@ -1,11 +1,24 @@
 # Changelog
 
-## 0.3.0 — Milestone 3 mail, staff, and a bearer client
+## 0.3.0 — Milestone 3
+
+Two branches both called this release Milestone 3. Both are in this tree.
+
+### Messages beyond plain text
+
+- Attachments for channel messages and direct messages. Local disk by default, S3 when `STORAGE_DRIVER=s3`. Type and size checks, per-download authorization, and `scanStatus: not_scanned`. No malware scanner runs.
+- Reactions, threads with the existing read-state model, and Postgres full-text search limited to conversations the caller can read. Meilisearch is not used.
+- In-app notifications for mentions, replies, and friend requests, with per-conversation mute and simple grouping. Email, browser push, and quiet hours are not delivered.
+- Forum channels with posts and replies, polls with one changeable vote until close, and bookmarks.
+- Web controls for those actions in the existing shell. Message text is still escaped before render.
+
+### Mail, staff, and a bearer client
 
 - Email verification and password reset. The API queues BullMQ jobs and `apps/worker` delivers them.
 - Staff admin app to list accounts and communities and revoke sessions.
 - JVM bearer client under `apps/android`, tested without an Android SDK. No APK.
-- TOTP, WebAuthn, and object-storage upload still return 501. Messages are not end-to-end encrypted.
+
+TOTP, WebAuthn, and profile image upload still return 501. Messages are not end-to-end encrypted.
 
 ## 0.2.0 — Milestone 2 communities and text
 

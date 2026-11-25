@@ -10,21 +10,34 @@ import type {
   FriendList,
   InviteSummary,
   MemberSummary,
+  AttachmentView,
+  BookmarkListItem,
+  ForumPostDetail,
+  ForumPostView,
   MessagePage,
   MessageView,
+  NotificationPreferenceView,
+  NotificationView,
+  PollView,
   PublicProfile,
   PublicUser,
+  ReactionSummary,
   RoleSummary,
+  SearchHit,
 } from "@7chat/types";
 import type {
   AssignRolesInput,
   CreateChannelInput,
   CreateCommunityInput,
   CreateConversationInput,
+  CreateForumPostInput,
+  CreateForumReplyInput,
   CreateInviteInput,
   CreateMessageInput,
+  CreatePollInput,
   EmailVerificationConfirmInput,
   LoginInput,
+  NotificationPreferenceInput,
   PasswordResetConfirmInput,
   PasswordResetRequestInput,
   RegisterInput,
@@ -226,10 +239,13 @@ export class SevenChatClient {
   }
 
   createChannel(communityId: string, input: CreateChannelInput) {
-    return this.request<{ id: string; conversationId: string }>(`/api/v1/communities/${communityId}/channels`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
+    return this.request<{ id: string; conversationId: string; type: "text" | "forum" }>(
+      `/api/v1/communities/${communityId}/channels`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
   }
 
   updateChannel(communityId: string, channelId: string, input: UpdateChannelInput): Promise<{ ok: true }> {
@@ -329,6 +345,130 @@ export class SevenChatClient {
     });
   }
 
+  setMuted(id: string, muted: boolean): Promise<{ muted: boolean }> {
+    return this.request(`/api/v1/conversations/${id}/mute`, {
+      method: "PUT",
+      body: JSON.stringify({ muted }),
+    });
+  }
+
+  uploadAttachment(conversationId: string, file: Blob, filename: string): Promise<AttachmentView> {
+    const body = new FormData();
+    body.append("file", file, filename);
+    return this.request(`/api/v1/conversations/${conversationId}/attachments`, { method: "POST", body });
+  }
+
+  react(conversationId: string, messageId: string, emoji: string): Promise<{ reactions: ReactionSummary[] }> {
+    return this.request(`/api/v1/conversations/${conversationId}/messages/${messageId}/reactions`, {
+      method: "PUT",
+      body: JSON.stringify({ emoji }),
+    });
+  }
+
+  unreact(conversationId: string, messageId: string, emoji: string): Promise<{ reactions: ReactionSummary[] }> {
+    return this.request(`/api/v1/conversations/${conversationId}/messages/${messageId}/reactions`, {
+      method: "DELETE",
+      body: JSON.stringify({ emoji }),
+    });
+  }
+
+  createThread(conversationId: string, messageId: string, content: string): Promise<{ threadId: string; message: MessageView }> {
+    return this.request(`/api/v1/conversations/${conversationId}/messages/${messageId}/threads`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  threads(conversationId: string): Promise<{
+    threads: Array<{
+      id: string;
+      parentMessageId: string;
+      authorName: string;
+      starterExcerpt: string | null;
+      replyCount: number;
+      unreadCount: number;
+    }>;
+  }> {
+    return this.request(`/api/v1/conversations/${conversationId}/threads`);
+  }
+
+  search(query: { q: string; scope?: "community" | "dm"; communityId?: string; limit?: number }): Promise<{ hits: SearchHit[] }> {
+    const params = new URLSearchParams({ q: query.q });
+    if (query.scope) params.set("scope", query.scope);
+    if (query.communityId) params.set("communityId", query.communityId);
+    if (query.limit) params.set("limit", String(query.limit));
+    return this.request(`/api/v1/search?${params.toString()}`);
+  }
+
+  notifications(): Promise<{ notifications: NotificationView[]; unreadCount: number }> {
+    return this.request("/api/v1/notifications");
+  }
+
+  markNotificationRead(id: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/notifications/${id}/read`, { method: "POST" });
+  }
+
+  markAllNotificationsRead(): Promise<{ ok: true }> {
+    return this.request("/api/v1/notifications/read", { method: "POST" });
+  }
+
+  notificationPreferences(): Promise<NotificationPreferenceView> {
+    return this.request("/api/v1/notifications/preferences");
+  }
+
+  updateNotificationPreferences(input: NotificationPreferenceInput): Promise<NotificationPreferenceView> {
+    return this.request("/api/v1/notifications/preferences", { method: "PATCH", body: JSON.stringify(input) });
+  }
+
+  forumPosts(channelId: string): Promise<{ posts: ForumPostView[] }> {
+    return this.request(`/api/v1/channels/${channelId}/posts`);
+  }
+
+  forumPost(channelId: string, postId: string): Promise<ForumPostDetail> {
+    return this.request(`/api/v1/channels/${channelId}/posts/${postId}`);
+  }
+
+  createForumPost(channelId: string, input: CreateForumPostInput): Promise<ForumPostDetail> {
+    return this.request(`/api/v1/channels/${channelId}/posts`, { method: "POST", body: JSON.stringify(input) });
+  }
+
+  replyForumPost(channelId: string, postId: string, input: CreateForumReplyInput): Promise<ForumPostDetail> {
+    return this.request(`/api/v1/channels/${channelId}/posts/${postId}/replies`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  createPoll(conversationId: string, input: CreatePollInput): Promise<MessageView> {
+    return this.request(`/api/v1/conversations/${conversationId}/polls`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  votePoll(pollId: string, optionId: string): Promise<PollView> {
+    return this.request(`/api/v1/polls/${pollId}/votes`, {
+      method: "POST",
+      body: JSON.stringify({ optionId }),
+    });
+  }
+
+  closePoll(pollId: string): Promise<PollView> {
+    return this.request(`/api/v1/polls/${pollId}/close`, { method: "POST" });
+  }
+
+  bookmarks(): Promise<{ bookmarks: BookmarkListItem[] }> {
+    return this.request("/api/v1/bookmarks");
+  }
+
+  bookmark(messageId: string): Promise<{ ok: true }> {
+    return this.request("/api/v1/bookmarks", { method: "PUT", body: JSON.stringify({ messageId }) });
+  }
+
+  unbookmark(messageId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/bookmarks/${messageId}`, { method: "DELETE" });
+  }
+
   private resolve(path: string): string {
     const base = this.options.baseUrl?.replace(/\/$/, "") ?? "";
     if (!base) return path;
@@ -337,7 +477,7 @@ export class SevenChatClient {
 
   private async request<T = any>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
-    if (init.body && !headers.has("content-type")) {
+    if (init.body && !(init.body instanceof FormData) && !headers.has("content-type")) {
       headers.set("content-type", "application/json");
     }
     const token = this.options.getSessionToken?.();

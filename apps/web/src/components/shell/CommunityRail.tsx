@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Mark } from "@/components/brand/Mark";
 import { Dialog, Field, FormError } from "@/components/ui/dialog";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/errors";
+import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/stores/session";
 
 export function CommunityRail() {
@@ -16,7 +17,16 @@ export function CommunityRail() {
   const setNavOpen = useSession((state) => state.setNavOpen);
   const { communityId } = useParams();
   const [open, setOpen] = useState(false);
+  const { socket } = useRealtime();
   const communities = useQuery({ queryKey: ["communities"], queryFn: () => api.communities() });
+  const communityIds = communities.data?.communities.map((community) => community.id).join(" ") ?? "";
+
+  useEffect(() => {
+    if (!socket || communityIds.length === 0) return;
+    for (const id of communityIds.split(" ")) {
+      socket.emit("community:join", { communityId: id });
+    }
+  }, [socket, communityIds]);
 
   function go(path: string) {
     setNavOpen(false);

@@ -40,9 +40,25 @@ Status: the items below are implemented and covered by tests that were run, or b
 - [x] Web navigation: community rail, channel sidebar, virtualized message list with cursor pages, composer, member list, friends, direct messages. Dark theme is the default. Light theme still works. Below the `lg` breakpoint the rail and sidebar are a drawer, not a squeezed desktop layout
 - [x] `apps/gateway` stays a stub. Realtime is in the NestJS process so the socket uses the same session and permission checks as HTTP. The gateway package is the later fanout seam, not a second server
 
-Not in Milestone 2, and not claimed: attachments, reactions, threads, search, forums, polls, bookmarks, voice, video, LiveKit, moderation actions, bots, the admin dashboard, Android, email verification, TOTP, WebAuthn, object-storage upload, and end-to-end encryption.
+Not in Milestone 2, and not claimed there: attachments, reactions, threads, search, forums, polls, bookmarks, voice, video, LiveKit, moderation actions, bots, the admin dashboard, Android, email verification, TOTP, WebAuthn, object-storage upload, and end-to-end encryption. Milestone 3 adds the message features and the mail, staff, and bearer client in the next sections. Avatar upload is still the 501 route.
+
+## Milestone 3 — Messages beyond plain text
+
+Status: the items below are implemented and covered by integration tests that were run, plus a browser pass of the web path. Search uses Postgres full-text search. Meilisearch is not running. Uploaded files are stored on the local filesystem unless `STORAGE_DRIVER=s3` is configured. Nothing in this milestone scans files for malware.
+
+- [x] Attachments on channel messages and direct messages. Type and size are checked. Metadata is in Postgres. Every download checks that the caller can read that conversation, and a file from another community is refused. `scanStatus` is `not_scanned`
+- [x] Emoji reactions add and remove, with `SendMessages` required, and `reaction:update` on the existing Socket.IO server
+- [x] Threads started from a message. Replies, listing, and unread counts use the same read-state rows as other conversations. A person who cannot read the parent conversation cannot read the thread
+- [x] Message search across communities and direct messages the caller can read. A private channel the caller cannot view is excluded. Tests cover that isolation
+- [x] In-app notifications for mentions, replies, and friend requests. Unread rows with the same target are updated instead of duplicated. Per-conversation mute suppresses mention and reply notifications. Browser push, email, and quiet hours are stored as a seam and are not delivered or enforced
+- [x] Forum channels, separate from text channels, with create, list, and reply
+- [x] Polls in a channel or direct message. One vote per person, and that vote can be changed until the author or a community manager closes the poll. Counts update live
+- [x] Bookmarks for a message the caller can read, plus list and unsave. A message in a channel the caller cannot read cannot be saved
+- [x] Web UI for those actions in the community, channel, and direct-message shell. Dark theme stays the default. Narrow viewports keep the drawer. Rendered message text still goes through the HTML-escaping markdown renderer
 
 ## Milestone 3 — Clients, staff, and mail
+
+The messages section above and this section were written as competing Milestone 3 scopes. Both are in the tree. Mail does not replace attachments, and attachments do not replace mail.
 
 Status: the checked items are implemented and covered by tests that were run, or by a browser pass. The Android device app is not.
 
@@ -53,17 +69,20 @@ Status: the checked items are implemented and covered by tests that were run, or
 - [x] JVM bearer client in `apps/android` with tests for login, current user, logout, and an owner-only token file
 - [ ] Android device UI and APK. No Android SDK image was built or installed
 
-Not in this milestone: TOTP, WebAuthn, object-storage upload, moderation actions, and an inbox delivery when `SMTP_URL` is unset.
+Not in this milestone: TOTP, WebAuthn, profile image upload, moderation actions, malware scanning, and an inbox delivery when `SMTP_URL` is unset.
 
-## Later, not designed in this milestone
+## Later, not in this milestone
 
 - Voice and video (LiveKit) and TURN
 - Moderation product features
 - Bots and a public API for them
-- Search (Meilisearch or similar)
+- Meilisearch. Message search is Postgres full-text for now
+- Browser push, notification email, and quiet-hour enforcement
+- Malware scanning. The scan hook records `not_scanned` only
 - PWA offline shell
-- End-to-end encryption is not claimed. Message text is stored in Postgres in the clear.
+- Android device UI and an APK. The JVM bearer client is already in `apps/android`
+- End-to-end encryption is not claimed. Message text is stored in Postgres in the clear
 
 ## Explicitly still out of scope
 
-Voice, video, moderation tools, bots, an Android binary, and a service worker.
+Voice, video, moderation tools, bots, an Android device binary, a service worker, and web push.
