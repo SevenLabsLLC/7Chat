@@ -40,6 +40,13 @@ enum OverrideTarget {
 enum ChannelType {
   text
   forum
+  voice
+}
+
+enum VoiceRoomKind {
+  channel
+  dm
+  group
 }
 
 enum NotificationKind {
@@ -92,6 +99,7 @@ model User {
   conversationMutes       ConversationMute[]
   forumPosts              ForumPost[]
   forumReplies            ForumReply[]
+  voiceParticipants       VoiceParticipant[]
 }
 
 /// Opaque session. tokenHash is SHA-256 of the cookie/bearer secret. The raw token is never stored.
@@ -245,6 +253,7 @@ model Channel {
   overrides    ChannelOverride[]
   conversation Conversation?
   forumPosts   ForumPost[]
+  voiceParticipants VoiceParticipant[]
 
   @@index([communityId, position])
 }
@@ -304,6 +313,7 @@ model Conversation {
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
   members         ConversationMember[]
+  voiceParticipants VoiceParticipant[]
   messages        Message[]
   readStates      ReadState[]
   attachments     Attachment[]
@@ -555,4 +565,28 @@ model ForumReply {
   createdAt DateTime  @default(now())
 
   @@index([postId, createdAt])
+}
+
+/// Someone who requested a voice token and has checked in recently.
+/// Media state here is what the client reported. Speaking comes from LiveKit, not this row.
+model VoiceParticipant {
+  roomName       String
+  kind           VoiceRoomKind
+  channelId      String?
+  channel        Channel?       @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  conversationId String?
+  conversation   Conversation?  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  microphone     Boolean        @default(true)
+  deafened       Boolean        @default(false)
+  camera         Boolean        @default(false)
+  screen         Boolean        @default(false)
+  joinedAt       DateTime       @default(now())
+  seenAt         DateTime       @default(now())
+
+  @@id([roomName, userId])
+  @@index([channelId])
+  @@index([conversationId])
+  @@index([userId])
 }

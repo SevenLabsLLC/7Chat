@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ForumPane } from "@/components/forums/ForumPane";
 import { MessagePane } from "@/components/messages/MessagePane";
+import { VoiceStage } from "@/components/voice/VoiceStage";
 import { BookmarksPanel } from "@/components/panels/BookmarksPanel";
 import { DiscoverPanel } from "@/components/panels/DiscoverPanel";
 import { FriendsPanel } from "@/components/panels/FriendsPanel";
@@ -19,13 +20,16 @@ import { AppShell } from "@/components/shell/AppShell";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { RealtimeProvider } from "@/lib/realtime";
+import { ActiveCallBar, VoiceProvider } from "@/lib/voice";
 import { useLivePresence } from "@/stores/presence";
 import { useSession } from "@/stores/session";
 
 export function Workspace() {
   return (
     <RealtimeProvider>
-      <WorkspaceBody />
+      <VoiceProvider>
+        <WorkspaceBody />
+      </VoiceProvider>
     </RealtimeProvider>
   );
 }
@@ -104,7 +108,24 @@ function WorkspaceBody() {
     main = conversation.isError ? (
       <p className="px-4 py-6 text-sm text-danger">{errorText(conversation.error, "This conversation is not available.")}</p>
     ) : (
-      <MessagePane conversationId={conversationId} title={dmTitle} subtitle={conversation.data?.kind === "group" ? "Group conversation" : "Direct message"} />
+      <MessagePane
+        conversationId={conversationId}
+        title={dmTitle}
+        subtitle={conversation.data?.kind === "group" ? "Group conversation" : "Direct message"}
+        call={
+          conversation.data?.kind === "dm" || conversation.data?.kind === "group"
+            ? { kind: conversation.data.kind, title: dmTitle }
+            : undefined
+        }
+      />
+    );
+  } else if (communityId && channel?.type === "voice") {
+    main = (
+      <VoiceStage
+        channelId={channel.id}
+        title={channel.name}
+        subtitle={channel.topic || detail.data?.community.name}
+      />
     );
   } else if (communityId && channel?.type === "forum") {
     main = (
@@ -143,7 +164,10 @@ function WorkspaceBody() {
 
   return (
     <AppShell rail={<CommunityRail />} sidebar={<Sidebar />} members={members}>
-      {main}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ActiveCallBar />
+        <div className="flex min-h-0 flex-1 flex-col">{main}</div>
+      </div>
     </AppShell>
   );
 }

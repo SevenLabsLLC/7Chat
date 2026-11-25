@@ -45,6 +45,9 @@ services:
       COOKIE_SECURE: "false"
       TRUST_PROXY: "true"
       ENABLE_SWAGGER: "true"
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://127.0.0.1:7880}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-local-dev-livekit-secret-change-me}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       UPLOAD_DIR: /data/uploads
       S3_BUCKET: ${S3_BUCKET:-}
@@ -103,11 +106,15 @@ services:
       retries: 12
       start_period: 15s
 
+  # Host networking so the browser can reach the signal port and UDP range at 127.0.0.1.
+  # The published image is livekit/livekit-server:v1.13.11. TURN is not included.
   livekit:
     profiles: ["realtime"]
-    image: alpine:3.20
-    command: ["echo", "LiveKit is planned and is not implemented in Milestone 1."]
-    restart: "no"
+    image: livekit/livekit-server:v1.13.11
+    command: ["--config", "/etc/livekit.yaml"]
+    network_mode: host
+    volumes:
+      - ./infrastructure/livekit/livekit.yaml:/etc/livekit.yaml:ro
 
   turn:
     profiles: ["turn"]

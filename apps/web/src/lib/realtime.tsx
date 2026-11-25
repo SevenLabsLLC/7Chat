@@ -1,4 +1,4 @@
-import type { MessageView, PollUpdateEvent, ReactionUpdateEvent, RealtimePresenceEvent, RealtimeTypingEvent, ThreadUpdateEvent } from "@7chat/types";
+import type { MessageView, PollUpdateEvent, ReactionUpdateEvent, RealtimePresenceEvent, RealtimeTypingEvent, ThreadUpdateEvent, VoiceChangedEvent } from "@7chat/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { io, type Socket } from "socket.io-client";
@@ -67,6 +67,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     });
     next.on("notification:create", () => {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    });
+    next.on("voice:changed", (_payload: VoiceChangedEvent) => {
+      void queryClient.invalidateQueries({ queryKey: ["voice"] });
     });
     next.on("presence", (payload: RealtimePresenceEvent) => {
       setStatus(payload.userId, payload.status);

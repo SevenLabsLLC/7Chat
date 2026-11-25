@@ -53,6 +53,20 @@ export const apiEnvSchema = z.object({
   UPLOAD_RATE_LIMIT_WINDOW_SECONDS: intWithDefault(60),
   SEARCH_RATE_LIMIT_MAX: intWithDefault(20),
   SEARCH_RATE_LIMIT_WINDOW_SECONDS: intWithDefault(60),
+  /// Browser WebSocket URL for the LiveKit server. The API does not use this to sign tokens.
+  LIVEKIT_URL: z.preprocess(
+    (value) => (value === undefined || value === "" ? "ws://127.0.0.1:7880" : value),
+    z.string().regex(/^wss?:\/\/\S+$/, "LIVEKIT_URL must be a ws:// or wss:// URL"),
+  ),
+  /// Empty means token routes return 503. Do not put this value in browser code.
+  LIVEKIT_API_KEY: z.preprocess((value) => (value === undefined || value === null ? "" : value), z.string()),
+  LIVEKIT_API_SECRET: z.preprocess((value) => (value === undefined || value === null ? "" : value), z.string()),
+  LIVEKIT_TOKEN_TTL_SECONDS: z.preprocess(
+    (value) => (value === undefined || value === "" ? 3600 : value),
+    z.coerce.number().int().min(60).max(6 * 60 * 60),
+  ),
+  VOICE_TOKEN_RATE_LIMIT_MAX: intWithDefault(30),
+  VOICE_TOKEN_RATE_LIMIT_WINDOW_SECONDS: intWithDefault(60),
   ATTACHMENT_MAX_BYTES: intWithDefault(8 * 1024 * 1024),
   /// local writes under UPLOAD_DIR. s3 requires the S3_* settings below.
   STORAGE_DRIVER: z.preprocess(

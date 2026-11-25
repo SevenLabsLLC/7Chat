@@ -27,7 +27,8 @@ Threat model: protect account passwords and session secrets, and authorize every
 - The Android token file helper sets owner read and write only. That is not encrypted device storage. There is no APK in this tree.
 - Helmet is enabled. Content-Security-Policy is off so the Swagger UI can load. That is a gap, not a finished browser policy.
 - Production error responses do not include stack traces.
-- `.env` is gitignored. `.env.example` has local defaults only. The Compose password `7chat` is a development default.
+- Voice and call tokens are minted only after the session is loaded and the server allows the room. A voice channel requires `ViewChannel`. A direct or group call requires membership, and a block refuses a direct call. The LiveKit API secret is read from the API environment and is not returned in the token response. Token requests are rate limited per user. The local pair `devkey` / `local-dev-livekit-secret-change-me` in `.env.example` and `infrastructure/livekit/livekit.yaml` is a development default, not a production secret.
+- `.env` is gitignored. `.env.example` has local defaults only. The Compose password `7chat` is a development default. Media sent through LiveKit is not end-to-end encrypted.
 
 ## Not in place
 
@@ -39,7 +40,7 @@ Threat model: protect account passwords and session secrets, and authorize every
 - End-to-end encryption. Message text and attachment bytes are stored in the clear. Do not describe 7Chat as an E2E product.
 - Profile image upload. Avatar and banner fields are URLs the client sends. `POST /api/v1/users/me/media` returns 501. Message attachments are stored separately and are not a scan of those URLs.
 - Malware scanning, browser push, notification email, and quiet-hour enforcement.
-- A separate realtime process and moderation actions.
+- A separate realtime process, TURN, and moderation actions.
 - Redis rate limits fail open to an in-process counter. A production deployment that needs a hard global limit should treat Redis as required and change this fallback.
 
 ## Reporting

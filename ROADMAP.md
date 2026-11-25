@@ -71,9 +71,21 @@ Status: the checked items are implemented and covered by tests that were run, or
 
 Not in this milestone: TOTP, WebAuthn, profile image upload, moderation actions, malware scanning, and an inbox delivery when `SMTP_URL` is unset.
 
+## Milestone 4 — Voice and video
+
+Status: the token API, web controls, and Compose LiveKit profile below are in the tree. A checked item is what the code does. A real room connection depends on a reachable LiveKit server and is recorded in the pull request, not assumed here.
+
+- [x] Compose profile `realtime` runs a self-hosted LiveKit server. The API mints room tokens. `LIVEKIT_API_SECRET` stays on the server. `.env.example` documents the local URL, key, and secret
+- [x] Voice channels: a member with `ViewChannel` can join and leave. Mute, deafen, and a speaking indicator come from the LiveKit room once connected. The client shows LiveKit's reconnecting state and a Reconnect action after the room gives up. Connection quality is LiveKit's own value, or "Not reported" when the room has not sent one
+- [x] Direct and group calls use the same token route. A block stops a direct call. A person who is not in the conversation gets no token
+- [x] Camera on and off in a voice channel and in a call. Screen share starts and stops, and the sharer is named from the participant identity
+- [x] A client capture preset (speech, low, medium, high) is sent as LiveKit capture resolution and simulcast layers. `adaptiveStream` and `dynacast` are off. This is not adaptive bitrate
+- [x] A diagnostics panel shows connection state, LiveKit connection quality, the last error, the room name, and the media peer count. It does not invent packet-loss or latency numbers
+- [ ] TURN. The LiveKit profile publishes UDP ports for a local network and does not configure a TURN server
+- [ ] Stage channels, AFK channels, and push-to-talk
+
 ## Later, not in this milestone
 
-- Voice and video (LiveKit) and TURN
 - Moderation product features
 - Bots and a public API for them
 - Meilisearch. Message search is Postgres full-text for now
@@ -85,4 +97,4 @@ Not in this milestone: TOTP, WebAuthn, profile image upload, moderation actions,
 
 ## Explicitly still out of scope
 
-Voice, video, moderation tools, bots, an Android device binary, a service worker, and web push.
+Moderation tools, bots, an Android device binary, a service worker, and web push. The staff app lists accounts and revokes sessions; it is not a moderation product. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work above.

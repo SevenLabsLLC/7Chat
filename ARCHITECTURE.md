@@ -17,14 +17,14 @@ pnpm is the better fit for a long-lived monorepo:
 
 | Process | Now | Later |
 | --- | --- | --- |
-| `apps/api` | NestJS HTTP API and Socket.IO. Auth, communities, messages, attachments, search, notifications, forums, polls, bookmarks, presence | A dedicated fanout process only if this process should stop holding sockets |
-| `apps/web` | Vite React UI for communities, text, forums, friends, and direct messages | Voice and the other later clients |
+| `apps/api` | NestJS HTTP API and Socket.IO. Auth, communities, messages, attachments, search, notifications, forums, polls, bookmarks, presence, LiveKit tokens | A dedicated fanout process only if this process should stop holding sockets |
+| `apps/web` | Vite React UI for communities, text, forums, friends, direct messages, and LiveKit calls | Other later clients |
 | `apps/gateway` | Exits after printing that realtime lives in the API | Optional Socket.IO fanout process. Not started |
 | `apps/worker` | BullMQ consumer for verification and password-reset mail | Other background jobs |
 | `apps/admin` | Staff UI: accounts, communities, session revoke | Moderation product |
 | `apps/android` | JVM bearer client with tests. No APK | Device UI |
 
-PostgreSQL is the system of record, including attachment metadata and the message search vector. Redis holds auth, message, upload, and search rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
+PostgreSQL is the system of record, including attachment metadata, the message search vector, and voice-channel join rows. Redis holds auth, message, upload, search, and voice-token rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
 
 Uploaded bytes go to `UPLOAD_DIR` when `STORAGE_DRIVER=local`. `STORAGE_DRIVER=s3` uses the AWS SDK against `S3_BUCKET`. Message search is a Postgres `tsvector` and `plainto_tsquery`. Meilisearch is not part of this process.
 
@@ -32,7 +32,7 @@ Uploaded bytes go to `UPLOAD_DIR` when `STORAGE_DRIVER=local`. `STORAGE_DRIVER=s
 
 Socket.IO is attached to the API HTTP server at `/socket.io`. The handshake accepts the same session as HTTP: `Authorization: Bearer` wins, then the `7chat_session` cookie. A missing or revoked session is rejected before the connection is established. The web app does not put the session token in `localStorage`. In development, Vite proxies `/api` and `/socket.io` so the cookie stays first-party.
 
-Message sends stay on HTTP, where Zod, the channel permission check, and the send rate limit run. The API then emits `message:create`, `message:update`, and `message:delete` to the community room or, for a direct or group conversation, to each member's user room. Reactions, poll counts, thread replies, and in-app notifications use the same rooms. Typing is emitted only to sockets that joined that conversation after a write check. Presence is a Redis record updated when a socket connects, disconnects, or heartbeats. The displayed status stays up for 20 seconds after the last socket drops.
+Message sends stay on HTTP, where Zod, the channel permission check, and the send rate limit run. The API then emits `message:create`, `message:update`, and `message:delete` to the community room or, for a direct or group conversation, to each member's user room. Reactions, poll counts, thread replies, and in-app notifications use the same rooms. `voice:changed` goes to user rooms and carries channel or conversation ids, not participant names. Typing is emitted only to sockets that joined that conversation after a write check. Presence is a Redis record updated when a socket connects, disconnects, or heartbeats. The displayed status stays up for 20 seconds after the last socket drops.
 
 `apps/gateway` is still a stub. The architecture kept that package so a later deployment can move fanout off the request process without rewriting clients. That split is not done: a second process would need its own copy of session lookup and permission checks before it could safely emit, and the product is still one API instance. The stub prints that reason and exits.
 
@@ -80,7 +80,7 @@ The mark is an original seven-sided shape with a geometric 7. Accent color is br
 
 ## Compose profiles
 
-`docker compose up` starts Postgres, Redis, the API image, and the web image. Profiles `realtime`, `turn`, and `observability` run Alpine echo containers so the names exist without claiming LiveKit, TURN, or Grafana are installed.
+`docker compose up` starts Postgres, Redis, the API image, and the web image. Profile `realtime` starts the LiveKit server in `infrastructure/livekit`. Profiles `turn` and `observability` still run Alpine echo containers. They are not TURN or Grafana.
 
 ## Why this shape
 

@@ -19,6 +19,7 @@ import { RedisModule } from "./redis/redis.module";
 import { SearchModule } from "./search/search.module";
 import { ThreadsModule } from "./threads/threads.module";
 import { UsersModule } from "./users/users.module";
+import { VoiceModule } from "./voice/voice.module";
 
 @Global()
 @Module({})
@@ -58,6 +59,7 @@ export class AppModule {
         ForumsModule,
         PollsModule,
         BookmarksModule,
+        VoiceModule,
       ],
     };
   }

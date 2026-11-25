@@ -80,6 +80,13 @@ function SessionGate({ children }: { children: React.ReactNode }) {
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const status = useSession((state) => state.status);
+  if (status === "unknown") {
+    return (
+      <div className="grid min-h-dvh place-items-center text-sm text-muted">
+        <p>Opening 7Chat…</p>
+      </div>
+    );
+  }
   if (status !== "authenticated") return <Navigate to="/sign-in" replace />;
   return children;
 }

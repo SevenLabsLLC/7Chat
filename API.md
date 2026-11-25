@@ -256,6 +256,24 @@ A text channel returns `400` from these routes. A member without `ViewChannel` g
 
 `DELETE /api/v1/bookmarks/:id` removes the caller's save. `:id` is the message id.
 
+## Voice and calls
+
+LiveKit tokens are signed on the API. The response is `{ url, token, room, identity, displayName, kind, channelId, conversationId, expiresAt }`. `url` is `LIVEKIT_URL`. `token` is a short-lived JWT. The response does not include `LIVEKIT_API_KEY` or `LIVEKIT_API_SECRET`.
+
+`POST /api/v1/channels/:channelId/voice/token` requires a live session and `ViewChannel` on a channel whose type is `voice`. A text or forum channel is `400`. A non-member or a member without `ViewChannel` is `403`. A missing or revoked session is `401`. Token requests are rate limited per user (`VOICE_TOKEN_RATE_LIMIT_MAX` per `VOICE_TOKEN_RATE_LIMIT_WINDOW_SECONDS`, default 30 per 60 seconds) and send `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` on `429`. If the API key or secret is empty, the route returns `503`.
+
+The grant allows joining that one room, publishing, and subscribing. It does not grant room admin. The room name is `ch-` plus the channel id.
+
+`GET /api/v1/channels/:channelId/voice` lists people who requested a token and checked in within the last 45 seconds. `POST .../heartbeat` refreshes that timestamp. `PATCH .../state` with any of `microphone`, `deafened`, `camera`, and `screen` stores what the client reported. `POST .../leave` removes the caller. Heartbeat and state return `404` if the caller has not joined. These roster fields are not proof that media is flowing. Speaking is not stored here.
+
+`GET /api/v1/communities/:id/voice` returns `{ channels: [{ channelId, participants }] }` for voice channels the caller can view. A private voice channel is omitted.
+
+`POST /api/v1/conversations/:id/call/token` is the same token path for a direct message or a group. The room name is `cv-` plus the conversation id. A caller who is not a member gets `403`. A block in either direction refuses a direct call. A channel or thread conversation is `400`. Leave, heartbeat, state, and `GET .../call` match the channel routes.
+
+`voice:changed` on Socket.IO is `{ channelId, conversationId, communityId }` with no participant names. It is sent to user rooms of people who can view that channel, or to the conversation's members. Clients reload the roster routes.
+
+Voice channels reject message writes with `400`. Camera, screen share, mute, deafen, and the quality preset are applied in the browser with the LiveKit client. The preset is a capture setting (resolution and simulcast layers). Adaptive bitrate is not enabled. There is no TURN server in this API.
+
 ## Still not in this API
 
-Voice, bots, moderation actions, browser push, notification email, malware scanning, and an encryption API. Staff can list accounts and communities and revoke sessions. That is not a moderation product. Message bodies and attachment bytes are not end-to-end encrypted. Profile media upload is still `501`.
+Bots, moderation actions, browser push, notification email, malware scanning, and an encryption API. Staff can list accounts and communities and revoke sessions. That is not a moderation product. Message bodies and attachment bytes are not end-to-end encrypted. Media through LiveKit is not end-to-end encrypted. Profile media upload is still `501`. TURN, stage channels, AFK channels, and push-to-talk are not implemented.

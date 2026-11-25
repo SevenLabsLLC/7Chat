@@ -5,6 +5,7 @@ import type {
   AuthSession,
   CommunityDetail,
   CommunitySummary,
+  CommunityVoiceRoster,
   ConversationDetail,
   ConversationSummary,
   FriendList,
@@ -24,6 +25,8 @@ import type {
   ReactionSummary,
   RoleSummary,
   SearchHit,
+  VoiceRoster,
+  VoiceTokenResponse,
 } from "@7chat/types";
 import type {
   AssignRolesInput,
@@ -47,6 +50,7 @@ import type {
   UpdateCommunityInput,
   UpdateProfileInput,
   UpdateRoleInput,
+  VoiceStateInput,
 } from "@7chat/validation";
 
 export interface SevenChatClientOptions {
@@ -239,7 +243,7 @@ export class SevenChatClient {
   }
 
   createChannel(communityId: string, input: CreateChannelInput) {
-    return this.request<{ id: string; conversationId: string; type: "text" | "forum" }>(
+    return this.request<{ id: string; conversationId: string; type: "text" | "forum" | "voice" }>(
       `/api/v1/communities/${communityId}/channels`,
       {
         method: "POST",
@@ -467,6 +471,56 @@ export class SevenChatClient {
 
   unbookmark(messageId: string): Promise<{ ok: true }> {
     return this.request(`/api/v1/bookmarks/${messageId}`, { method: "DELETE" });
+  }
+
+  communityVoice(communityId: string): Promise<CommunityVoiceRoster> {
+    return this.request(`/api/v1/communities/${communityId}/voice`);
+  }
+
+  voiceToken(channelId: string): Promise<VoiceTokenResponse> {
+    return this.request(`/api/v1/channels/${channelId}/voice/token`, { method: "POST" });
+  }
+
+  voiceRoster(channelId: string): Promise<VoiceRoster> {
+    return this.request(`/api/v1/channels/${channelId}/voice`);
+  }
+
+  voiceHeartbeat(channelId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/channels/${channelId}/voice/heartbeat`, { method: "POST" });
+  }
+
+  voiceState(channelId: string, input: VoiceStateInput): Promise<VoiceRoster> {
+    return this.request(`/api/v1/channels/${channelId}/voice/state`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  voiceLeave(channelId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/channels/${channelId}/voice/leave`, { method: "POST" });
+  }
+
+  callToken(conversationId: string): Promise<VoiceTokenResponse> {
+    return this.request(`/api/v1/conversations/${conversationId}/call/token`, { method: "POST" });
+  }
+
+  callRoster(conversationId: string): Promise<VoiceRoster> {
+    return this.request(`/api/v1/conversations/${conversationId}/call`);
+  }
+
+  callHeartbeat(conversationId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/conversations/${conversationId}/call/heartbeat`, { method: "POST" });
+  }
+
+  callState(conversationId: string, input: VoiceStateInput): Promise<VoiceRoster> {
+    return this.request(`/api/v1/conversations/${conversationId}/call/state`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  callLeave(conversationId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/conversations/${conversationId}/call/leave`, { method: "POST" });
   }
 
   private resolve(path: string): string {

@@ -14,8 +14,9 @@ Implemented when the tests are green:
 - Staff admin routes and `apps/admin`
 - A JVM bearer client in `apps/android`. There is no APK
 - Socket.IO in `apps/api`, authenticated with the same session. Presence in Redis
-- Zod validation, CORS allowlist, auth, message, upload, and search rate limits
+- Zod validation, CORS allowlist, auth, message, upload, search, and voice-token rate limits
 - Web rail, channels, messages, friends, direct messages, and the Milestone 3 controls
+- LiveKit room tokens for voice channels and direct or group calls. The web client joins, mutes, deafens, toggles camera and screen share, and shows LiveKit connection state. The API secret stays on the server. TURN is not configured
 
 Not implemented, even if a file or route exists:
 
@@ -25,8 +26,8 @@ Not implemented, even if a file or route exists:
 - Malware scanning. Attachment rows record `not_scanned`. Do not claim a file was scanned
 - Browser push, notification email, and quiet-hour enforcement. The preference fields exist and are not applied
 - A separate gateway process (`apps/gateway` prints a status and exits)
-- LiveKit, TURN, Grafana
-- Voice, moderation actions, bots
+- TURN and Grafana
+- Moderation actions and bots
 - End-to-end encryption. Do not add copy that claims it
 
 If you add a feature, update [ROADMAP.md](ROADMAP.md) and [API.md](API.md) to match what a request actually does.

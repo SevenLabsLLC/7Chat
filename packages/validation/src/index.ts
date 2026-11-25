@@ -140,7 +140,7 @@ export const createChannelSchema = z.object({
   topic: z.string().trim().max(200).optional(),
   categoryId: z.string().min(1).max(40).nullable().optional(),
   private: z.boolean().optional(),
-  type: z.enum(["text", "forum"]).optional(),
+  type: z.enum(["text", "forum", "voice"]).optional(),
 });
 
 export const updateChannelSchema = z
@@ -339,3 +339,20 @@ export type NotificationPreferenceInput = z.infer<typeof notificationPreferenceS
 export type MessageQuery = z.infer<typeof messageQuerySchema>;
 export type MarkReadInput = z.infer<typeof markReadSchema>;
 export type CreateConversationInput = z.infer<typeof createConversationSchema>;
+
+export const voiceStateSchema = z
+  .object({
+    microphone: z.boolean().optional(),
+    deafened: z.boolean().optional(),
+    camera: z.boolean().optional(),
+    screen: z.boolean().optional(),
+  })
+  .refine((value) => Object.values(value).some((item) => item !== undefined), {
+    message: "No voice state to update",
+  });
+
+export const channelIdParamSchema = z.object({
+  channelId: z.string().min(1).max(40),
+});
+
+export type VoiceStateInput = z.infer<typeof voiceStateSchema>;

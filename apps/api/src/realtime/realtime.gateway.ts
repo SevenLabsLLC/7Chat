@@ -7,6 +7,7 @@ import type {
   ReactionUpdateEvent,
   RealtimePresenceEvent,
   ThreadUpdateEvent,
+  VoiceChangedEvent,
 } from "@7chat/types";
 import { Permission } from "@7chat/permissions";
 import { socketCommunitySchema, socketConversationSchema } from "@7chat/validation";
@@ -92,6 +93,13 @@ export class RealtimeGateway implements OnModuleDestroy {
 
   notificationCreated(userId: string, notification: NotificationView): void {
     this.io?.to(`user:${userId}`).emit("notification:create", { notification });
+  }
+
+  voiceChanged(userIds: string[], event: VoiceChangedEvent): void {
+    if (!this.io) return;
+    for (const userId of userIds) {
+      this.io.to(`user:${userId}`).emit("voice:changed", event);
+    }
   }
 
   async publishPresence(userId: string): Promise<void> {
