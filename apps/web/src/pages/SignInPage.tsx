@@ -84,6 +84,11 @@ export function SignInPage() {
             {error}
           </p>
         ) : null}
+        <p className="text-sm">
+          <Link className="font-medium text-accent" to="/forgot">
+            Forgot password
+          </Link>
+        </p>
         <Button className="w-full" type="submit" disabled={pending || status === "unknown"}>
           {pending ? "Signing in" : "Sign in"}
         </Button>

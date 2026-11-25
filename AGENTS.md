@@ -9,13 +9,16 @@ Implemented when the tests are green:
 - Account register, login, logout, and `GET /api/v1/auth/me`
 - Argon2id hashes, httpOnly cookie sessions, bearer token for the same session
 - Profiles, friends, communities, roles, channel overrides, text, direct messages, and group conversations
+- Email verification and password reset through BullMQ and `apps/worker`
+- Staff admin routes and `apps/admin`
 - Socket.IO in `apps/api`, authenticated with the same session. Presence in Redis
 - Zod validation, CORS allowlist, auth and message rate limits
 - Web rail, channels, messages, friends, and direct messages
 
 Not implemented, even if a file or route exists:
 
-- Email verification, password reset, TOTP, WebAuthn (schema, interfaces, HTTP 501)
+- TOTP and WebAuthn (HTTP 501). Email verification and password reset are implemented
+- An Android APK. `apps/android` is a tested JVM bearer client
 - Object storage upload (`POST /api/v1/users/me/media` returns 501). Avatar and banner are URLs
 - A separate gateway process (`apps/gateway` prints a status and exits)
 - BullMQ (`apps/worker` prints a status and exits)

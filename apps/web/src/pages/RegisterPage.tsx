@@ -59,7 +59,7 @@ export function RegisterPage() {
   return (
     <AuthLayout
       title="Create your account"
-      subtitle="Usernames are stored in lowercase. Email verification is not wired up yet."
+      subtitle="Usernames are stored in lowercase. A verification message can be queued after you sign in."
       footer={
         <>
           Already registered?{" "}

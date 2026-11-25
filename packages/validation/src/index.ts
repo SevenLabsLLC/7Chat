@@ -45,6 +45,25 @@ export const loginSchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 
+const opaqueTokenSchema = z.string().trim().min(20).max(256);
+
+export const passwordResetRequestSchema = z.object({
+  email: emailSchema,
+});
+
+export const passwordResetConfirmSchema = z.object({
+  token: opaqueTokenSchema,
+  password: passwordSchema,
+});
+
+export const emailVerificationConfirmSchema = z.object({
+  token: opaqueTokenSchema,
+});
+
+export type PasswordResetRequestInput = z.infer<typeof passwordResetRequestSchema>;
+export type PasswordResetConfirmInput = z.infer<typeof passwordResetConfirmSchema>;
+export type EmailVerificationConfirmInput = z.infer<typeof emailVerificationConfirmSchema>;
+
 export const permissionNameSchema = z.enum(permissionNames as [PermissionName, ...PermissionName[]]);
 
 export const presencePreferenceSchema = z.enum(["online", "idle", "dnd", "offline"]);

@@ -20,9 +20,9 @@ pnpm is the better fit for a long-lived monorepo:
 | `apps/api` | NestJS HTTP API and Socket.IO. Auth, communities, messages, presence | A dedicated fanout process only if this process should stop holding sockets |
 | `apps/web` | Vite React UI for communities, text, friends, and direct messages | Voice and the other later clients |
 | `apps/gateway` | Exits after printing that realtime lives in the API | Optional Socket.IO fanout process. Not started |
-| `apps/worker` | Exits after printing scaffold status | BullMQ consumers. Not started |
-| `apps/admin` | No application code | Staff UI |
-| `apps/android` | README only | Bearer-token client |
+| `apps/worker` | BullMQ consumer for verification and password-reset mail | Other background jobs |
+| `apps/admin` | Staff UI: accounts, communities, session revoke | Moderation product |
+| `apps/android` | JVM bearer client with tests. No APK | Device UI |
 
 PostgreSQL is the system of record. Redis holds auth and message rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
 
@@ -74,7 +74,7 @@ The mark is an original seven-sided shape with a geometric 7. Accent color is br
 
 ## Data model
 
-`User` and `Session` are used. `EmailVerificationToken`, `PasswordResetToken`, `TotpCredential`, and `WebAuthnCredential` are migrated so later flows have a place to write. No Milestone 1 code inserts those rows. Interfaces live in `apps/api/src/auth/future-factors.ts` and are not called.
+`User.staff` is server-assigned. `EmailVerificationToken` and `PasswordResetToken` store SHA-256 hashes. `OutboundEmail` is the queue payload's body. The API inserts a row and adds a BullMQ job named `7chat-mail`. The worker marks `sentAt` after the transport accepts it. `SMTP_URL` selects SMTP. An empty value selects the outbox transport, which does not open a network connection to an inbox. `TotpCredential` and `WebAuthnCredential` are still unused. TOTP and WebAuthn routes return 501.
 
 ## Compose profiles
 

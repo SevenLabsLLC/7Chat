@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — Milestone 3 mail, staff, and a bearer client
+
+- Email verification and password reset. The API queues BullMQ jobs and `apps/worker` delivers them.
+- Staff admin app to list accounts and communities and revoke sessions.
+- JVM bearer client under `apps/android`, tested without an Android SDK. No APK.
+- TOTP, WebAuthn, and object-storage upload still return 501. Messages are not end-to-end encrypted.
+
 ## 0.2.0 — Milestone 2 communities and text
 
 - Profiles, friends, communities, roles, channel overrides, text channels, direct messages, and group conversations.

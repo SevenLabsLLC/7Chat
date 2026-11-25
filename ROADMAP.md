@@ -1,6 +1,6 @@
 # Roadmap
 
-Status below describes the code in this repository. Milestone 1 records what that release shipped. Milestone 2 is the current product. A checked item is in the tree. Unchecked items are not built.
+Status below describes the code in this repository. Milestone 1 and Milestone 2 record what those releases shipped. Milestone 3 is the current product. A checked item is in the tree. Unchecked items are not built.
 
 ## Milestone 1 — Foundation
 
@@ -20,8 +20,8 @@ Status: complete for the items checked here. Verification commands and results a
 - [x] Unit tests for validation, hashing, and permissions; API integration test for register and login
 - [x] GitHub Actions typecheck and test workflow
 - [x] Playwright config scaffold only (browsers not installed, spec skipped, CI does not run it)
-- [x] Email verification, password reset, TOTP, and WebAuthn: Prisma models, TypeScript interfaces, and HTTP 501 routes. Flows are not implemented
-- [x] Gateway and worker scaffolds that exit after printing their status. The API depends on Socket.IO as of Milestone 2. BullMQ is still not a dependency
+- [x] Email verification, password reset, TOTP, and WebAuthn: Prisma models and HTTP routes. Verification and reset are implemented in Milestone 3. TOTP and WebAuthn still return 501
+- [x] Gateway scaffold that exits after printing its status. The API depends on Socket.IO as of Milestone 2. The worker consumes BullMQ mail jobs as of Milestone 3
 - [x] Docker Compose definition for Postgres, Redis, API, and web. Planned LiveKit, TURN, and monitoring profiles are notices, not products
 
 ## Milestone 2 — Communities and text
@@ -42,13 +42,18 @@ Status: the items below are implemented and covered by tests that were run, or b
 
 Not in Milestone 2, and not claimed: attachments, reactions, threads, search, forums, polls, bookmarks, voice, video, LiveKit, moderation actions, bots, the admin dashboard, Android, email verification, TOTP, WebAuthn, object-storage upload, and end-to-end encryption.
 
-## Milestone 3 — Clients beyond the shell
+## Milestone 3 — Clients, staff, and mail
 
-Not started.
+Status: the checked items are implemented and covered by tests that were run, or by a browser pass. The Android device app is not.
 
-- Android app using the bearer session
-- Admin app for staff operations
-- Email delivery worker (verification and password reset) on BullMQ
+- [x] Email verification and password reset. Tokens are hashed. The API enqueues BullMQ jobs. `apps/worker` delivers them. Without `SMTP_URL` the delivery record is the outbox row and no inbox is contacted. An SMTP transport is covered by a local server test in `@7chat/mail`
+- [x] Web pages to request a reset, confirm a reset, and open a verification link. The signed-in shell can queue a verification message
+- [x] Staff flag on the user, set from `STAFF_EMAILS` at API startup or directly in the database. Clients cannot grant it
+- [x] Admin app (`apps/admin`, port 5174): sign in, and for a staff account list recent users and communities and revoke sessions. A normal member gets 403 from the API
+- [x] JVM bearer client in `apps/android` with tests for login, current user, logout, and an owner-only token file
+- [ ] Android device UI and APK. No Android SDK image was built or installed
+
+Not in this milestone: TOTP, WebAuthn, object-storage upload, moderation actions, and an inbox delivery when `SMTP_URL` is unset.
 
 ## Later, not designed in this milestone
 
@@ -61,4 +66,4 @@ Not started.
 
 ## Explicitly still out of scope
 
-Voice, video, moderation tools, bots, admin screens, an Android binary, and a service worker.
+Voice, video, moderation tools, bots, an Android binary, and a service worker.

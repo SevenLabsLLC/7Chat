@@ -33,8 +33,7 @@ export function AuthLayout({
           <p className="text-xs font-medium uppercase tracking-[0.22em] text-accent">Seven Labs</p>
           <h1 className="mt-4 text-5xl font-semibold leading-tight">A room with a door, not a stage.</h1>
           <p className="mt-4 text-base text-muted">
-            7Chat is Seven Labs&apos; communications platform. This milestone signs you in and opens the shell.
-            Messages are not here yet.
+            7Chat is Seven Labs&apos; communications platform. Sign in to open communities, text, and direct messages.
           </p>
         </div>
         <p className="relative text-sm text-muted">Ink and brass. Built for the long run.</p>

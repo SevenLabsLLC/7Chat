@@ -1,20 +1,22 @@
 # 7Chat
 
-7Chat is Seven Labs' real-time communications platform. Milestone 2 adds communities, text chat, and live updates on top of the Milestone 1 accounts. Voice, video, moderation, bots, the admin dashboard, and the Android app are not built yet.
+7Chat is Seven Labs' real-time communications platform. Milestone 3 adds email verification, password reset, a staff admin app, and a tested bearer client on top of communities and text. Voice, video, moderation, bots, and an Android device app are not built yet.
 
 ## What works
 
 - Register with email, username, and password. Passwords are hashed with Argon2id.
 - Log in with email or username. Log out. `GET /api/v1/auth/me` reads the session.
-- Web sessions use an httpOnly cookie. The same session is also a bearer token for a future Android client.
+- Web sessions use an httpOnly cookie. The same session is a bearer token. The JVM client in `apps/android` sends it.
 - Server-side validation (Zod), a CORS allowlist, and a rate limit on auth routes.
-- PostgreSQL via Prisma. Redis is connected and used for auth rate limits when it is up.
+- PostgreSQL via Prisma. Redis is used for rate limits, presence, and the mail queue when it is up.
 - OpenAPI document at `/api/docs` outside production, unless `ENABLE_SWAGGER` overrides that.
-- Web app: sign in, register, and a working shell. You can create a community, add a text channel, send a message, and open a direct message. The message list is virtualized and pages with a cursor. Dark is the default theme. Light still works. A narrow window uses a drawer.
+- Web app: sign in, register, communities, text, and direct messages. You can queue an email verification message and reset a password from a link in that message.
+- Staff app at `apps/admin` (port 5174): a staff account can list users and communities and revoke sessions.
+- Mail worker: `pnpm --filter @7chat/worker dev` consumes the BullMQ queue.
 
 ## What does not work yet
 
-Email verification, password reset, TOTP, and WebAuthn have database tables and 501 routes only. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because object storage upload is not implemented. There is no BullMQ worker, no LiveKit, no TURN, and no end-to-end encryption. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. See [ROADMAP.md](ROADMAP.md).
+TOTP and WebAuthn still return 501. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because object storage upload is not implemented. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no LiveKit, no TURN, and no end-to-end encryption. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. `apps/android` is a JVM bearer client with tests, not an installed app. See [ROADMAP.md](ROADMAP.md).
 
 ## Workspace
 
@@ -24,10 +26,10 @@ pnpm workspaces. The choice is explained in [ARCHITECTURE.md](ARCHITECTURE.md).
 apps/web        Vite + React + Tailwind + shadcn-style UI
 apps/api        NestJS + Prisma
 apps/gateway    Scale-out seam. Socket.IO is served by the API in Milestone 2; this process still exits
-apps/worker     BullMQ scaffold (prints status and exits)
-apps/admin      package placeholder, no UI
-apps/android    README only
-packages/*      types, validation, config, permissions, ui tokens, sdk
+apps/worker     BullMQ mail consumer
+apps/admin      Staff UI for accounts, communities, and session revoke
+apps/android    JVM bearer client. No Android device UI
+packages/*      types, validation, config, permissions, ui tokens, sdk, mail
 ```
 
 ## Local API and web

@@ -34,7 +34,9 @@ export const apiEnvSchema = z.object({
   REDIS_URL: stringWithDefault("redis://127.0.0.1:6379"),
   CORS_ORIGINS: z.preprocess(
     (value) =>
-      value === undefined || value === "" ? "http://localhost:5173,http://127.0.0.1:5173" : value,
+      value === undefined || value === ""
+        ? "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
+        : value,
     z.string(),
   ),
   SESSION_COOKIE_NAME: stringWithDefault("7chat_session"),
@@ -55,6 +57,13 @@ export const apiEnvSchema = z.object({
     (value) => (value === undefined || value === "" ? undefined : value),
     z.enum(["true", "false"]).optional(),
   ),
+  STAFF_EMAILS: z.preprocess((value) => (value === undefined ? "" : value), z.string()),
+  PUBLIC_APP_URL: stringWithDefault("http://localhost:5173"),
+  MAIL_FROM: stringWithDefault("7Chat <noreply@localhost>"),
+  SMTP_URL: z.preprocess(
+    (value) => (value === undefined || value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
@@ -68,6 +77,13 @@ export function parseApiEnv(source: Record<string, unknown> = process.env): ApiE
     throw new Error(`Invalid API environment: ${details}`);
   }
   return parsed.data;
+}
+
+export function parseStaffEmails(value: string): string[] {
+  return value
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter((email) => email.length > 0);
 }
 
 export function parseCorsOrigins(value: string): string[] {
