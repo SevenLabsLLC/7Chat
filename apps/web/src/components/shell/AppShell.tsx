@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Menu, Users, X } from "lucide-react";
 import { Mark } from "@/components/brand/Mark";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { errorText } from "@/lib/errors";
 import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/stores/session";
 
@@ -22,7 +24,10 @@ export function AppShell({
   const setMembersOpen = useSession((state) => state.setMembersOpen);
   const theme = useSession((state) => state.theme);
   const toggleTheme = useSession((state) => state.toggleTheme);
+  const user = useSession((state) => state.user);
   const { connected } = useRealtime();
+  const [verifyNote, setVerifyNote] = useState<string | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
   const columns = members
     ? "lg:grid-cols-[4.5rem_16rem_minmax(0,1fr)] xl:grid-cols-[4.5rem_16rem_minmax(0,1fr)_16rem]"
     : "lg:grid-cols-[4.5rem_16rem_minmax(0,1fr)]";
@@ -47,6 +52,27 @@ export function AppShell({
           )}
         </div>
       </header>
+
+      {user && !user.emailVerified ? (
+        <div className="flex flex-wrap items-center justify-center gap-3 border-b bg-surface px-4 py-2 text-center text-xs">
+          <p>This account's email is not verified.</p>
+          <button
+            type="button"
+            className="font-medium text-accent"
+            onClick={() => {
+              setVerifyError(null);
+              void api
+                .requestEmailVerification()
+                .then(() => setVerifyNote(`Verification message queued for ${user.email}.`))
+                .catch((error: unknown) => setVerifyError(errorText(error, "The verification message was not queued.")));
+            }}
+          >
+            Send verification message
+          </button>
+          {verifyNote ? <p className="text-muted">{verifyNote}</p> : null}
+          {verifyError ? <p className="text-danger">{verifyError}</p> : null}
+        </div>
+      ) : null}
 
       {!connected ? (
         <p className="border-b bg-surface px-4 py-2 text-center text-xs text-muted">

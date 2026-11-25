@@ -39,7 +39,9 @@ services:
       API_PORT: 3001
       DATABASE_URL: postgresql://${POSTGRES_USER:-7chat}:${POSTGRES_PASSWORD:-7chat}@postgres:5432/${POSTGRES_DB:-7chat}
       REDIS_URL: redis://redis:6379
-      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174
+      PUBLIC_APP_URL: http://localhost:5173
+      MAIL_FROM: 7Chat <noreply@localhost>
       COOKIE_SECURE: "false"
       TRUST_PROXY: "true"
       ENABLE_SWAGGER: "true"
@@ -66,6 +68,24 @@ services:
       timeout: 5s
       retries: 12
       start_period: 40s
+
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    command: ["node", "apps/worker/dist/main.js"]
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER:-7chat}:${POSTGRES_PASSWORD:-7chat}@postgres:5432/${POSTGRES_DB:-7chat}
+      REDIS_URL: redis://redis:6379
+      PUBLIC_APP_URL: http://localhost:5173
+      MAIL_FROM: 7Chat <noreply@localhost>
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
 
   web:
     build:

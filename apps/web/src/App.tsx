@@ -4,8 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { api } from "@/lib/api";
+import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { RegisterPage } from "@/pages/RegisterPage";
+import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { SignInPage } from "@/pages/SignInPage";
+import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
 import { Workspace } from "@/pages/Workspace";
 import { useSession } from "@/stores/session";
 
@@ -15,6 +18,9 @@ export function App() {
       <Routes>
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot" element={<ForgotPasswordPage />} />
+        <Route path="/reset" element={<ResetPasswordPage />} />
+        <Route path="/verify" element={<VerifyEmailPage />} />
         <Route path="/" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="/discover" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="/search" element={<RequireAuth><Workspace /></RequireAuth>} />

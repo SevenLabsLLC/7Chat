@@ -1,6 +1,7 @@
 /**
- * Interfaces for auth factors that are schema-only in Milestone 1.
- * Nothing in the request path calls these yet. Routes return 501.
+ * Interfaces for auth factors that are still unused.
+ * Email verification and password reset are implemented in the mail queue.
+ * TOTP and WebAuthn routes still return 501.
  */
 
 export interface EmailVerificationSender {

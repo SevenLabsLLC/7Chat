@@ -35,6 +35,10 @@ function env(overrides: Partial<ApiEnv> = {}): ApiEnv {
     ARGON2_PARALLELISM: 1,
     TRUST_PROXY: false,
     ENABLE_SWAGGER: undefined,
+    STAFF_EMAILS: "",
+    PUBLIC_APP_URL: "http://localhost:5173",
+    MAIL_FROM: "7Chat <noreply@localhost>",
+    SMTP_URL: undefined,
     ...overrides,
   };
 }

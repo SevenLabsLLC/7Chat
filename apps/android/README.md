@@ -1,7 +1,10 @@
-# 7Chat Android
+# 7Chat bearer client
 
-This directory is a placeholder. There is no Gradle project, no Kotlin sources, and no Android client in Milestone 1.
+`client` is a JVM Kotlin library. It registers, logs in, reads the current user, and logs out with `Authorization: Bearer`. `FileTokenStore` writes the token to a file and sets owner read/write permissions. Tests cover those calls against a local HTTP server and the file mode.
 
-The API already returns a `sessionToken` on register and login and accepts `Authorization: Bearer` on `GET /api/v1/auth/me` and `POST /api/v1/auth/logout`. A future Android app should store that token in platform secure storage and send it as a bearer token. The web app uses the httpOnly cookie instead and does not persist the token.
+This is not an Android application. There is no manifest, no device UI, and no APK. A later device shell should keep the token in encrypted platform storage and call this same HTTP API.
 
-Do not add an Android app shell here until a later milestone asks for it.
+```bash
+cd apps/android
+./gradlew test
+```

@@ -43,7 +43,7 @@ Username: 3–32 characters, starts with a letter, then letters, digits, or `_`.
 }
 ```
 
-Also sets cookie `7chat_session` (name configurable). `emailVerified` is always false in Milestone 1 because verification does not send mail.
+Also sets cookie `7chat_session` (name configurable). `emailVerified` is false until the account confirms the verification link. Register does not mark the address verified.
 
 `400` validation, `409` email or username taken, `429` rate limit.
 
@@ -63,20 +63,40 @@ Requires the cookie or bearer token. `200` `{ "user": { ... } }`. `401` if the s
 
 The JSON body includes `sessionToken` so a non-browser client can store it. The web app ignores that field and uses the cookie.
 
-`user` also includes `bio`, `status` (the saved preference: `online`, `idle`, `dnd`, or `offline`), `customStatus`, `pronouns`, `accentColor`, `avatarUrl`, and `bannerUrl`. `status` here is the preference, not live presence. Live presence is `status` on a public profile.
+`user` also includes `bio`, `status` (the saved preference: `online`, `idle`, `dnd`, or `offline`), `customStatus`, `pronouns`, `accentColor`, `avatarUrl`, `bannerUrl`, and `staff`. `staff` is assigned on the server. `status` here is the preference, not live presence. Live presence is `status` on a public profile.
+
+## Email verification and password reset
+
+These queue a message on the `7chat-mail` BullMQ queue. `apps/worker` delivers it. The raw token is only in the message body. Postgres stores the SHA-256 hash.
+
+`POST /api/v1/auth/email-verification/request` requires a session. `202` `{ "ok": true, "alreadyVerified": false }`. A verified account does not send another message.
+
+`POST /api/v1/auth/email-verification/confirm` with `{ "token" }` sets `emailVerifiedAt`. A used or expired token is `400`.
+
+`POST /api/v1/auth/password-reset/request` with `{ "email" }` is always `202` `{ "ok": true }`. A missing account does not send mail and is not disclosed.
+
+`POST /api/v1/auth/password-reset/confirm` with `{ "token", "password" }` sets the password and revokes that account's sessions.
+
+Without `SMTP_URL`, the worker marks the outbox row sent and does not contact an inbox. With `SMTP_URL`, it sends through SMTP. The link host is `PUBLIC_APP_URL`.
+
+## Staff
+
+`staff` is a boolean on the user, default false. On API startup, emails in `STAFF_EMAILS` are marked staff. Clients cannot set the flag.
+
+These routes require a staff session. Anyone else gets `403`. No session gets `401`.
+
+- `GET /api/v1/admin/users` returns the latest 100 accounts. Password hashes are not included.
+- `GET /api/v1/admin/communities` returns the latest 100 communities with owner username and member count.
+- `POST /api/v1/admin/users/:id/revoke-sessions` revokes that account's live sessions.
 
 ## Auth that returns 501
 
-These routes are registered so the contract is visible. They do not send email, change passwords, or store TOTP or WebAuthn credentials.
+These routes do not store TOTP or WebAuthn credentials.
 
-- `POST /api/v1/auth/email-verification/request`
-- `POST /api/v1/auth/email-verification/confirm`
-- `POST /api/v1/auth/password-reset/request`
-- `POST /api/v1/auth/password-reset/confirm`
 - `POST /api/v1/auth/totp/setup`
 - `POST /api/v1/auth/webauthn/register`
 
-Response: `501` with a message that the feature is not implemented in Milestone 1.
+Response: `501`.
 
 ## Rate limit
 
@@ -238,4 +258,4 @@ A text channel returns `400` from these routes. A member without `ViewChannel` g
 
 ## Still not in this API
 
-Voice, bots, admin actions, browser push, notification email, malware scanning, and an encryption API. Message bodies and attachment bytes are not end-to-end encrypted. Profile media upload is still `501`.
+Voice, bots, moderation actions, browser push, notification email, malware scanning, and an encryption API. Staff can list accounts and communities and revoke sessions. That is not a moderation product. Message bodies and attachment bytes are not end-to-end encrypted. Profile media upload is still `501`.

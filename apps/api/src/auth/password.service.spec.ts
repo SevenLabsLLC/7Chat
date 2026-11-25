@@ -34,6 +34,10 @@ AUTH_RATE_LIMIT_MAX: 20,
   ARGON2_PARALLELISM: 1,
   TRUST_PROXY: false,
   ENABLE_SWAGGER: "false",
+  STAFF_EMAILS: "",
+  PUBLIC_APP_URL: "http://localhost:5173",
+  MAIL_FROM: "7Chat <noreply@localhost>",
+  SMTP_URL: undefined,
 } satisfies ApiEnv;
 
 describe("PasswordService", () => {

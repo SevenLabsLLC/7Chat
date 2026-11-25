@@ -22,13 +22,17 @@ Threat model: protect account passwords and session secrets, and authorize every
 - Attachment upload checks the declared type, the extension, and the file signature against an allowlist, and rejects files over `ATTACHMENT_MAX_BYTES`. Uploads and search are rate limited per user with the same Redis-or-process-local counter as messages. Download checks that the caller can read the conversation the file is attached to. A stored `communityId` that does not match that conversation is refused. Images are served inline. Other types use `Content-Disposition: attachment`. Every download sets `X-Content-Type-Options: nosniff`. `scanStatus` stays `not_scanned`. No malware scanner runs.
 - Search only queries conversation ids the caller can read. An empty readable set returns no hits.
 - Direct messages are refused when either person has blocked the other. Group and channel reads still require membership or channel permission. Thread reads use the parent conversation's access check.
+- Email verification and password reset tokens are 32 random bytes. Postgres stores SHA-256 only. A reset revokes every live session for that account. The reset request does not say whether the email exists.
+- `staff` is loaded from the user row on each request. Admin routes return 403 for a signed-in account that is not staff. `STAFF_EMAILS` is an environment list applied at startup, not a field the client can send.
+- The Android token file helper sets owner read and write only. That is not encrypted device storage. There is no APK in this tree.
 - Helmet is enabled. Content-Security-Policy is off so the Swagger UI can load. That is a gap, not a finished browser policy.
 - Production error responses do not include stack traces.
 - `.env` is gitignored. `.env.example` has local defaults only. The Compose password `7chat` is a development default.
 
 ## Not in place
 
-- Email verification, password reset, TOTP, WebAuthn, account lockout beyond the auth rate limit, and CAPTCHA.
+- TOTP, WebAuthn, account lockout beyond the auth rate limit, and CAPTCHA. Email verification does not block sign-in.
+- Inbox delivery when `SMTP_URL` is unset. The worker still marks the outbox row sent.
 - A content security policy on the web app.
 - Session rotation on login beyond issuing a new row (old rows remain until they expire or are logged out). Login does not revoke other sessions.
 - Audit logging, security headers on the static web image beyond nginx defaults, and dependency update automation.

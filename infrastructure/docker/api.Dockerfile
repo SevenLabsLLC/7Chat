@@ -11,7 +11,8 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm build:packages \
   && pnpm --filter @7chat/api exec prisma generate \
-  && pnpm --filter @7chat/api build
+  && pnpm --filter @7chat/api build \
+  && pnpm --filter @7chat/worker build
 
 ENV NODE_ENV=production
 EXPOSE 3001
