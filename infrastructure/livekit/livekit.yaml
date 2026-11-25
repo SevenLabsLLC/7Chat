@@ -1,0 +1,26 @@
+# Local LiveKit config for `docker compose --profile realtime up`.
+# devkey / the secret below are local defaults, also written in .env.example.
+# LiveKit 1.13 rejects secrets shorter than 32 characters. Replace both values
+# before any shared or public host. TURN is not configured here.
+# node_ip is 127.0.0.1 because the Compose profile uses host networking.
+
+port: 7880
+bind_addresses:
+  - "0.0.0.0"
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50020
+  use_external_ip: false
+  node_ip: 127.0.0.1
+  # A browser on this machine gathers a loopback host candidate. Without this,
+  # LiveKit 1.13 only advertises the node IP on the media ports and Chrome's
+  # mDNS host candidate is dropped, so ICE never completes on localhost.
+  enable_loopback_candidate: true
+keys:
+  devkey: local-dev-livekit-secret-change-me
+logging:
+  level: info
+room:
+  auto_create: true
+  empty_timeout: 300

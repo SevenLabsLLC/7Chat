@@ -120,6 +120,12 @@ function CommunitySidebar({ communityId, channelId }: { communityId: string; cha
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const detail = useQuery({ queryKey: ["community", communityId], queryFn: () => api.community(communityId) });
+  const voice = useQuery({
+    queryKey: ["voice", "community", communityId],
+    queryFn: () => api.communityVoice(communityId),
+    refetchInterval: 15_000,
+  });
+  const voiceCounts = new Map(voice.data?.channels.map((channel) => [channel.channelId, channel.participants.length]) ?? []);
   const [creating, setCreating] = useState<"channel" | "category" | null>(null);
   const permissions = new Set(detail.data?.permissions ?? []);
 
@@ -177,7 +183,16 @@ function CommunitySidebar({ communityId, channelId }: { communityId: string; cha
         {detail.data && detail.data.channels.length === 0 ? (
           <p className="px-2 text-sm text-muted">No channels you can view.</p>
         ) : null}
-        {detail.data ? <ChannelGroups categories={detail.data.categories} channels={detail.data.channels} communityId={communityId} activeId={channelId} onNavigate={() => setNavOpen(false)} /> : null}
+        {detail.data ? (
+          <ChannelGroups
+            categories={detail.data.categories}
+            channels={detail.data.channels}
+            communityId={communityId}
+            activeId={channelId}
+            voiceCounts={voiceCounts}
+            onNavigate={() => setNavOpen(false)}
+          />
+        ) : null}
       </div>
       {creating === "channel" && detail.data ? (
         <ChannelDialog communityId={communityId} categories={detail.data.categories} onClose={() => setCreating(null)} />
@@ -192,12 +207,14 @@ function ChannelGroups({
   channels,
   communityId,
   activeId,
+  voiceCounts,
   onNavigate,
 }: {
   categories: Array<{ id: string; name: string }>;
   channels: ChannelSummary[];
   communityId: string;
   activeId?: string;
+  voiceCounts: Map<string, number>;
   onNavigate: () => void;
 }) {
   const uncategorized = channels.filter((channel) => !channel.categoryId);
@@ -226,9 +243,13 @@ function ChannelGroups({
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate">
                     {channel.type === "forum" ? "Forum · " : ""}
+                    {channel.type === "voice" ? "Voice · " : ""}
                     {channel.restricted ? "Private · " : ""}
                     {channel.name}
                   </span>
+                  {channel.type === "voice" && (voiceCounts.get(channel.id) ?? 0) > 0 ? (
+                    <span className="shrink-0 text-[10px] text-muted">{voiceCounts.get(channel.id)} in voice</span>
+                  ) : null}
                   {channel.unreadCount > 0 ? (
                     <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-accent-foreground">
                       {channel.unreadCount}
@@ -346,7 +367,7 @@ function ChannelDialog({
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
   const [isPrivate, setPrivate] = useState(false);
-  const [channelType, setChannelType] = useState<"text" | "forum">("text");
+  const [channelType, setChannelType] = useState<"text" | "forum" | "voice">("text");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -380,11 +401,15 @@ function ChannelDialog({
         <Field label="Type">
           <select
             value={channelType}
-            onChange={(event) => setChannelType(event.target.value === "forum" ? "forum" : "text")}
+            onChange={(event) => {
+              const value = event.target.value;
+              setChannelType(value === "forum" || value === "voice" ? value : "text");
+            }}
             className="h-10 w-full rounded-md border bg-surface px-3 text-sm"
           >
             <option value="text">Text</option>
             <option value="forum">Forum</option>
+            <option value="voice">Voice</option>
           </select>
         </Field>
         <Field label="Category">

@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { ChannelType } from "@prisma/client";
 import {
   hasPermission,
@@ -153,6 +153,9 @@ export class AccessService {
       if (!conversation.channelId) throw new NotFoundException("Channel not found");
       const required = mode === "write" ? Permission.ViewChannel | Permission.SendMessages : Permission.ViewChannel;
       const channel = await this.assertChannel(userId, conversation.channelId, required);
+      if (mode === "write" && channel.channel.type === "voice") {
+        throw new BadRequestException("Voice channels do not accept messages");
+      }
       return {
         conversationId,
         kind: "channel",

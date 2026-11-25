@@ -1,6 +1,6 @@
 # 7Chat
 
-7Chat is Seven Labs' real-time communications platform. Milestone 3 adds attachments, reactions, threads, search, notifications, forum channels, polls, and bookmarks on top of communities and text. Voice, video, moderation, bots, the admin dashboard, and the Android app are not built yet.
+7Chat is Seven Labs' real-time communications platform. Milestone 4 adds LiveKit voice and video on top of communities, text, and the Milestone 3 message features. Moderation, bots, the admin dashboard, and the Android app are not built yet.
 
 ## What works
 
@@ -10,11 +10,11 @@
 - Server-side validation (Zod), a CORS allowlist, and a rate limit on auth routes.
 - PostgreSQL via Prisma. Redis is connected and used for auth rate limits when it is up.
 - OpenAPI document at `/api/docs` outside production, unless `ENABLE_SWAGGER` overrides that.
-- Web app: sign in, register, and a working shell. You can create a community, add a text or forum channel, send a message, attach a file, react, start a thread, search, vote in a poll, bookmark a message, and open a direct message. The message list is virtualized and pages with a cursor. Dark is the default theme. Light still works. A narrow window uses a drawer.
+- Web app: sign in, register, and a working shell. You can create a community, add a text, forum, or voice channel, send a message, attach a file, react, start a thread, search, vote in a poll, bookmark a message, and open a direct message. In a voice channel or a direct or group call you can join, leave, mute, deafen, use a camera, and share a screen when LiveKit is reachable. The message list is virtualized and pages with a cursor. Dark is the default theme. Light still works. A narrow window uses a drawer.
 
 ## What does not work yet
 
-Email verification, password reset, TOTP, and WebAuthn have database tables and 501 routes only. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because profile image upload is not implemented. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or browser push. There is no BullMQ worker, no LiveKit, no TURN, and no end-to-end encryption. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. See [ROADMAP.md](ROADMAP.md).
+Email verification, password reset, TOTP, and WebAuthn have database tables and 501 routes only. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because profile image upload is not implemented. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or browser push. There is no BullMQ worker and no TURN. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Media is not end-to-end encrypted. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. See [ROADMAP.md](ROADMAP.md).
 
 ## Workspace
 
@@ -49,7 +49,7 @@ The Vite server proxies `/api` to the API so the session cookie is first-party. 
 
 ## Docker Compose
 
-Default stack: PostgreSQL, Redis, API, and web. LiveKit, TURN, and monitoring are profiles that print a notice and are not real services.
+Default stack: PostgreSQL, Redis, API, and web. `docker compose --profile realtime up` also starts LiveKit. TURN and monitoring profiles still print a notice and are not real services.
 
 ```bash
 docker compose up --build

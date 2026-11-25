@@ -31,6 +31,7 @@
     "dotenv": "^17.2.2",
     "helmet": "^8.1.0",
     "ioredis": "^5.8.1",
+    "livekit-server-sdk": "^2.20.1",
     "multer": "^2.5.0",
     "prisma": "^6.16.2",
     "reflect-metadata": "^0.2.2",

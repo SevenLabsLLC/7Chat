@@ -10,6 +10,7 @@ import { errorText } from "@/lib/errors";
 import { appendMessage, applyPoll, patchReactions, setBookmarked } from "@/lib/messages";
 import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/stores/session";
+import { CallJoin } from "@/components/voice/VoiceStage";
 import { useTyping } from "@/stores/presence";
 
 const REACTIONS = ["👍", "❤️", "🎉", "✅"] as const;
@@ -20,12 +21,14 @@ export function MessagePane({
   subtitle,
   onBack,
   initialThreadId,
+  call,
 }: {
   conversationId: string;
   title: string;
   subtitle?: string;
   onBack?: () => void;
   initialThreadId?: string | null;
+  call?: { kind: "dm" | "group"; title: string };
 }) {
   const [threadId, setThreadId] = useState<string | null>(initialThreadId ?? null);
   if (threadId && !onBack) {
@@ -43,9 +46,10 @@ export function MessagePane({
       conversationId={conversationId}
       title={title}
       subtitle={subtitle}
-      onBack={onBack}
-      onOpenThread={onBack ? undefined : setThreadId}
-    />
+        onBack={onBack}
+        onOpenThread={onBack ? undefined : setThreadId}
+        call={onBack ? undefined : call}
+      />
   );
 }
 
@@ -55,12 +59,14 @@ function ConversationView({
   subtitle,
   onBack,
   onOpenThread,
+  call,
 }: {
   conversationId: string;
   title: string;
   subtitle?: string;
   onBack?: () => void;
   onOpenThread?: (threadId: string) => void;
+  call?: { kind: "dm" | "group"; title: string };
 }) {
   const queryClient = useQueryClient();
   const me = useSession((state) => state.user);
@@ -248,6 +254,7 @@ function ConversationView({
           {muted ? "Unmute" : "Mute"}
         </Button>
       </header>
+      {call ? <CallJoin conversationId={conversationId} kind={call.kind} title={call.title} /> : null}
 
       {history.isLoading ? (
         <p className="px-4 py-6 text-sm text-muted">Loading messages…</p>

@@ -47,7 +47,7 @@ docker compose --profile turn up
 docker compose --profile observability up
 ```
 
-Each of those starts an Alpine container that prints a not-implemented notice and exits. They are not LiveKit, TURN, or Grafana.
+`realtime` starts the LiveKit server described in `infrastructure/livekit/README.md`. The API container receives `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` so it can mint tokens. `turn` and `observability` still start an Alpine container that prints a not-implemented notice and exits. They are not TURN or Grafana.
 
 `infrastructure/nginx/nginx.conf` is an edge stub for a later host. Compose does not start it. The web image has the proxy that Milestone 1 actually uses.
 

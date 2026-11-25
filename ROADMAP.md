@@ -56,12 +56,24 @@ Status: the items below are implemented and covered by integration tests that we
 - [x] Bookmarks for a message the caller can read, plus list and unsave. A message in a channel the caller cannot read cannot be saved
 - [x] Web UI for those actions in the community, channel, and direct-message shell. Dark theme stays the default. Narrow viewports keep the drawer. Rendered message text still goes through the HTML-escaping markdown renderer
 
+## Milestone 4 — Voice and video
+
+Status: the token API, web controls, and Compose LiveKit profile below are in the tree. A checked item is what the code does. A real room connection depends on a reachable LiveKit server and is recorded in the pull request, not assumed here.
+
+- [x] Compose profile `realtime` runs a self-hosted LiveKit server. The API mints room tokens. `LIVEKIT_API_SECRET` stays on the server. `.env.example` documents the local URL, key, and secret
+- [x] Voice channels: a member with `ViewChannel` can join and leave. Mute, deafen, and a speaking indicator come from the LiveKit room once connected. The client shows LiveKit's reconnecting state and a Reconnect action after the room gives up. Connection quality is LiveKit's own value, or "Not reported" when the room has not sent one
+- [x] Direct and group calls use the same token route. A block stops a direct call. A person who is not in the conversation gets no token
+- [x] Camera on and off in a voice channel and in a call. Screen share starts and stops, and the sharer is named from the participant identity
+- [x] A client capture preset (speech, low, medium, high) is sent as LiveKit capture resolution and simulcast layers. `adaptiveStream` and `dynacast` are off. This is not adaptive bitrate
+- [x] A diagnostics panel shows connection state, LiveKit connection quality, the last error, the room name, and the media peer count. It does not invent packet-loss or latency numbers
+- [ ] TURN. The LiveKit profile publishes UDP ports for a local network and does not configure a TURN server
+- [ ] Stage channels, AFK channels, and push-to-talk
+
 ## Later, not in this milestone
 
 - Android app using the bearer session
 - Admin app for staff operations
 - Email delivery worker (verification and password reset) on BullMQ
-- Voice and video (LiveKit) and TURN
 - Moderation product features
 - Bots and a public API for them
 - Meilisearch. Message search is Postgres full-text for now
@@ -72,4 +84,4 @@ Status: the items below are implemented and covered by integration tests that we
 
 ## Explicitly still out of scope
 
-Voice, video, moderation tools, bots, admin screens, an Android binary, a service worker, and web push.
+Moderation tools, bots, admin screens, an Android binary, a service worker, and web push. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work above.

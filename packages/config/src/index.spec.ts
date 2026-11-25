@@ -9,6 +9,9 @@ describe("parseApiEnv", () => {
     expect(env.SESSION_COOKIE_NAME).toBe("7chat_session");
     expect(env.ARGON2_MEMORY_KIB).toBe(19456);
     expect(env.TRUST_PROXY).toBe(false);
+    expect(env.LIVEKIT_URL).toBe("ws://127.0.0.1:7880");
+    expect(env.LIVEKIT_API_SECRET).toBe("");
+    expect(env.VOICE_TOKEN_RATE_LIMIT_MAX).toBe(30);
   });
 
   it("rejects a missing database url", () => {

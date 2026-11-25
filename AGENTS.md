@@ -11,8 +11,9 @@ Implemented when the tests are green:
 - Profiles, friends, communities, roles, channel overrides, text, forum channels, direct messages, and group conversations
 - Attachments (local disk, or S3 when configured), reactions, threads, Postgres message search, in-app notifications, polls, and bookmarks
 - Socket.IO in `apps/api`, authenticated with the same session. Presence in Redis
-- Zod validation, CORS allowlist, auth, message, upload, and search rate limits
+- Zod validation, CORS allowlist, auth, message, upload, search, and voice-token rate limits
 - Web rail, channels, messages, friends, direct messages, and the Milestone 3 controls
+- LiveKit room tokens for voice channels and direct or group calls. The web client joins, mutes, deafens, toggles camera and screen share, and shows LiveKit connection state. The API secret stays on the server. TURN is not configured
 
 Not implemented, even if a file or route exists:
 
@@ -22,8 +23,8 @@ Not implemented, even if a file or route exists:
 - Browser push, notification email, and quiet-hour enforcement. The preference fields exist and are not applied
 - A separate gateway process (`apps/gateway` prints a status and exits)
 - BullMQ (`apps/worker` prints a status and exits)
-- Admin UI, Android app, LiveKit, TURN, Grafana
-- Voice, moderation actions, bots
+- Admin UI, Android app, TURN, Grafana
+- Moderation actions, bots
 - End-to-end encryption. Do not add copy that claims it
 
 If you add a feature, update [ROADMAP.md](ROADMAP.md) and [API.md](API.md) to match what a request actually does.

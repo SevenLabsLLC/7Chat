@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — Milestone 4 voice and video
+
+- LiveKit room tokens for voice channels, direct calls, and group calls. The API secret stays on the server. Token requests are rate limited. A non-member, a member without `ViewChannel`, and a revoked session do not receive a token.
+- Web controls for join, leave, mute, deafen, camera, screen share, a capture preset, reconnect, and a diagnostics panel. Speaking and connection quality come from the LiveKit room. Adaptive bitrate is not enabled.
+- A signed-in route stays put while the session request is still in flight, so refreshing a voice channel does not bounce back to home.
+- Compose profile `realtime` starts a self-hosted LiveKit server. TURN is not configured. Whether a browser actually joined a room is recorded in the pull request for this release.
+
 ## 0.3.0 — Milestone 3 messages beyond plain text
 
 - Attachments for channel messages and direct messages. Local disk by default, S3 when `STORAGE_DRIVER=s3`. Type and size checks, per-download authorization, and `scanStatus: not_scanned`. No malware scanner runs.

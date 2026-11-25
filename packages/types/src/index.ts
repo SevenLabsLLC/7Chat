@@ -99,7 +99,7 @@ export interface ChannelSummary {
   name: string;
   topic: string;
   position: number;
-  type: "text" | "forum";
+  type: "text" | "forum" | "voice";
   conversationId: string;
   unreadCount: number;
   restricted: boolean;
@@ -110,6 +110,47 @@ export interface CommunityDetail {
   categories: CategorySummary[];
   channels: ChannelSummary[];
   permissions: PermissionName[];
+}
+
+export interface VoiceParticipantView {
+  userId: string;
+  displayName: string;
+  microphone: boolean;
+  deafened: boolean;
+  camera: boolean;
+  screen: boolean;
+  joinedAt: string;
+}
+
+export interface VoiceRoster {
+  room: string;
+  kind: "channel" | "dm" | "group";
+  channelId: string | null;
+  conversationId: string | null;
+  participants: VoiceParticipantView[];
+}
+
+export interface VoiceTokenResponse {
+  url: string;
+  token: string;
+  room: string;
+  identity: string;
+  displayName: string;
+  kind: "channel" | "dm" | "group";
+  channelId: string | null;
+  conversationId: string | null;
+  expiresAt: string;
+}
+
+export interface CommunityVoiceRoster {
+  channels: Array<{ channelId: string; participants: VoiceParticipantView[] }>;
+}
+
+/** Ids only. Participant names stay on the authorized roster routes. */
+export interface VoiceChangedEvent {
+  channelId: string | null;
+  conversationId: string | null;
+  communityId: string | null;
 }
 
 export interface RoleSummary {
