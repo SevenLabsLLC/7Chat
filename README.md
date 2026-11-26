@@ -1,12 +1,12 @@
 # 7Chat
 
-7Chat is Seven Labs' real-time communications platform. Milestone 7 hardens the Milestone 6 product: security headers, process metrics, backups, an installable shell, and a production-shaped Compose file. It does not deploy to a live host. An Android device app is not built yet.
+7Chat is Seven Labs' real-time communications platform. Milestone 7 hardens the Milestone 6 product: security headers, process metrics, backups, an installable shell, and a production-shaped Compose file. It does not deploy to a live host. The Android app signs in and uses text channels. Voice on a device is not in that app.
 
 ## What works
 
 - Register with email, username, and password. Passwords are hashed with Argon2id.
 - Log in with email or username. Log out. `GET /api/v1/auth/me` reads the session.
-- Web sessions use an httpOnly cookie. The same session is a bearer token. The JVM client in `apps/android` sends it.
+- Web sessions use an httpOnly cookie. The same session is a bearer token. The Android app stores it in encrypted platform storage and sends it on later calls.
 - Server-side validation (Zod), a CORS allowlist, and a rate limit on auth routes.
 - PostgreSQL via Prisma. Redis is used for rate limits, presence, and the mail queue when it is up.
 - OpenAPI document at `/api/docs` outside production, unless `ENABLE_SWAGGER` overrides that.
@@ -22,7 +22,7 @@
 
 ## What does not work yet
 
-TOTP and WebAuthn still return 501. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or web push. A hidden tab can show a local alert for a mention or direct message after you turn it on from the notifications page. The service worker does not cache API responses, does not store message text, and does not deliver push. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no TURN and no end-to-end encryption. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. `apps/android` is a JVM bearer client with tests, not an installed app. The keyword list is not a machine-learning moderator, and reports are a queue rather than a trust-and-safety case system. Bots do not receive an outgoing HTTP callback, and there is no public bot directory. Grafana does not ship logs. See [ROADMAP.md](ROADMAP.md).
+TOTP and WebAuthn still return 501. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or web push. A hidden tab can show a local alert for a mention or direct message after you turn it on from the notifications page. The service worker does not cache API responses, does not store message text, and does not deliver push. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no TURN and no end-to-end encryption. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. The Android app registers, signs in, and sends and reads text-channel messages. Voice, forums, direct messages, and a store release are not in that app. No emulator system image is installed. The keyword list is not a machine-learning moderator, and reports are a queue rather than a trust-and-safety case system. Bots do not receive an outgoing HTTP callback, and there is no public bot directory. Grafana does not ship logs. See [ROADMAP.md](ROADMAP.md).
 
 ## Workspace
 
@@ -34,7 +34,7 @@ apps/api        NestJS + Prisma
 apps/gateway    Scale-out seam. Socket.IO is served by the API; this process still exits
 apps/worker     BullMQ mail consumer
 apps/admin      Staff UI for accounts, communities, session revoke, reports, and the audit list
-apps/android    JVM bearer client. No Android device UI
+apps/android    Compose device UI and JVM bearer client. Text channels. No device voice
 packages/*      types, validation, config, permissions, ui tokens, sdk, mail
 ```
 
@@ -75,6 +75,13 @@ pnpm test
 ```
 
 `pnpm test` needs `DATABASE_URL` and a reachable Postgres. Redis is used when it is up; auth rate limits fall back to the API process if it is not. Playwright is configured under `tests/e2e` and is not run here because browsers are not installed.
+
+Android unit checks need the Android SDK and a `local.properties` `sdk.dir`:
+
+```bash
+cd apps/android
+./gradlew :client:test :app:testDebugUnitTest
+```
 
 ## Further reading
 

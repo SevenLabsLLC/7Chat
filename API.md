@@ -71,7 +71,7 @@ Revokes the session from the cookie or `Authorization: Bearer` and clears the co
 
 Requires the cookie or bearer token. `200` `{ "user": { ... } }`. `401` if the session is missing, unknown, expired, or revoked.
 
-The JSON body includes `sessionToken` so a non-browser client can store it. The web app ignores that field and uses the cookie.
+The JSON body includes `sessionToken` so a non-browser client can store it. The web app ignores that field and uses the cookie. The Android app stores that token in encrypted platform storage and sends `Authorization: Bearer` on later calls. It does not add routes. Text-channel reads and sends use the conversation routes below. The server still checks membership and channel permissions.
 
 `user` also includes `bio`, `status` (the saved preference: `online`, `idle`, `dnd`, or `offline`), `customStatus`, `pronouns`, `accentColor`, `avatarUrl`, `bannerUrl`, `staff`, and `bot`. `staff` is assigned on the server. `bot` is true only for bot accounts created by a developer. `status` here is the preference, not live presence. Live presence is `status` on a public profile. Public profiles include `bot` as well.
 

@@ -12,4 +12,4 @@ Product documents live at the repository root so GitHub and agents find them wit
 - [CHANGELOG](../CHANGELOG.md)
 - [AGENTS](../AGENTS.md)
 
-Milestone 4 is the current product: accounts, communities, text, the Milestone 3 message features, mail, staff tools, the bearer client, and LiveKit voice and video. The Android device app is not in this tree. Later items in the roadmap are not implemented.
+Milestone 7 is the current server and web product. The Android app in `apps/android` signs in with a bearer token and can open a text channel. Voice is not in that app. Later items in the roadmap are not implemented.

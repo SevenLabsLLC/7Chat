@@ -22,7 +22,7 @@ pnpm is the better fit for a long-lived monorepo:
 | `apps/gateway` | Exits after printing that realtime lives in the API | Optional Socket.IO fanout process. Not started |
 | `apps/worker` | BullMQ consumer for verification and password-reset mail | Other background jobs |
 | `apps/admin` | Staff UI: accounts, communities, session revoke, report queue, audit list. No admin MFA | Later staff tools |
-| `apps/android` | JVM bearer client with tests. No APK | Device UI |
+| `apps/android` | Compose device UI and JVM bearer client. Register, sign in, encrypted token storage, text channels. No device voice | Store release, voice, forums, direct messages |
 
 PostgreSQL is the system of record, including attachment metadata, the message search vector, voice-channel join rows, moderation rows (warnings, timeouts, bans, appeals, keywords, reports, audit events), and bot rows (accounts, token hashes, installs, incoming webhooks, slash commands, and command interactions). Redis holds auth, message, upload, search, voice-token, moderation, report, and webhook rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
 
@@ -54,7 +54,7 @@ Packages compile to CommonJS so the Nest API can `require` them. Vite consumes t
 One server-side session row. The raw token is 32 random bytes, stored only as SHA-256.
 
 - Web: `Set-Cookie` with `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when `COOKIE_SECURE=true` or when that flag is `auto` and `NODE_ENV=production`. The Vite dev server and the Compose web nginx proxy `/api` on the same origin so the browser will store and send the cookie. The web app does not write the token into `localStorage`.
-- Bearer clients: register and login JSON include `sessionToken`. `Authorization: Bearer` resolves the same hash. `apps/android` is a JVM client that stores that token in an owner-only file and sends it on later calls. There is no Android device UI.
+- Bearer clients: register and login JSON include `sessionToken`. `Authorization: Bearer` resolves the same hash. The Android app stores that token in encrypted platform storage and sends it on later calls. `FileTokenStore` remains the JVM test stand-in and is not the device store.
 
 Logout revokes the session row and clears the cookie. A revoked token fails both cookie and bearer calls.
 

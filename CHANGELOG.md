@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Android text app
+
+- The device app in `apps/android` registers, signs in, and stores the bearer token in encrypted platform storage. It lists communities, creates or joins one, opens a text channel, and sends and reads messages. The server still checks who can read and send.
+- Voice, forum posts, direct messages, and live socket updates are not in this app. A debug APK builds when the Android SDK is installed. No emulator system image is installed. This is not a store release. Messages are not end-to-end encrypted. Files are not described as scanned.
+
 ## Unreleased — Browser alerts
 
 - The notifications page can turn on browser alerts. Permission is requested from that button, not when the app loads.
