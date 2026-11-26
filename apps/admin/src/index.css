@@ -34,7 +34,16 @@ button.secondary {
 
 button.danger {
   background: hsl(var(--danger));
-  color: white;
+  color: hsl(var(--danger-foreground));
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: var(--focus-width) solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 input {

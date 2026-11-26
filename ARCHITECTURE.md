@@ -44,7 +44,7 @@ Message sends stay on HTTP, where Zod, the channel permission check, and the sen
 | `@7chat/validation` | Zod schemas for register and login. The API pipe and the web forms both use them |
 | `@7chat/config` | `parseApiEnv` for the API process |
 | `@7chat/permissions` | Bigint permission bits, `hasPermission`, `assertPermission`. The API `PermissionsGuard` calls `checkPermission` |
-| `@7chat/ui` | Brand name, heptagon mark paths, and `tokens.css` for dark and light themes |
+| `@7chat/ui` | Brand name, heptagon mark paths, theme palettes, and `tokens.css` for color, spacing, type, radius, shadow, and motion |
 | `@7chat/sdk` | `SevenChatClient` for the HTTP API, including bots, incoming webhooks, and slash commands. Sends cookies, an optional bearer token, or `Authorization: Bot` when `getBotToken` is set |
 
 Packages compile to CommonJS so the Nest API can `require` them. Vite consumes that build.
@@ -70,7 +70,7 @@ Global prefix `api/v1`. Swagger UI at `/api/docs` when enabled. Zod pipes valida
 
 The Vite config resolves `@7chat/sdk`, `@7chat/validation`, `@7chat/types`, and `@7chat/ui` to TypeScript source. Those packages also emit CommonJS for the Nest API. Loading that CommonJS from Vite's dev server failed named exports, so the web app does not import `packages/*/dist`.
 
-Dark theme is the default (`class="dark"` plus tokens in `@7chat/ui/tokens.css`). Light tokens are on `:root` and a toggle switches the class. The shell is a community rail, a channel or conversation column, the message or friends pane, and a member list on wide screens. On a narrow viewport the rail and sidebar sit in a drawer. The member list does too. There are no fake message transcripts. Markdown is rendered by `renderMarkdown` in `@7chat/ui`, which escapes HTML in the source before it emits any tags.
+Dark theme is the default (`class="dark"` plus tokens in `@7chat/ui/tokens.css`). Light tokens are on `:root`. The theme control also offers AMOLED black, a teal neon accent, high contrast, a custom accent, and the system color scheme. The choice is stored on this browser and the dialog previews it before Apply. The shell is a community rail, a channel or conversation column, the message or friends pane, and a member list on wide screens. On a narrow viewport the rail and sidebar sit in a drawer. The member list does too. There are no fake message transcripts. Markdown is rendered by `renderMarkdown` in `@7chat/ui`, which escapes HTML in the source before it emits any tags.
 
 The mark is an original seven-sided shape with a geometric 7. Accent color is brass on ink, not a purple chat-app clone.
 

@@ -160,6 +160,16 @@ Status: implemented and covered by API tests that were run. A checked item is wh
 - [x] Reading the bytes requires a session. A private community image also requires membership. Replacing or removing an image deletes the previous stored file. Local disk is the default. `STORAGE_DRIVER=s3` uses the existing S3 settings
 - [x] Profile and community forms use a file picker. The web shell layout from the phone and draft pass is unchanged aside from those fields and image `src` values
 
+## Appearance
+
+Status: the web theme control below is implemented. The choice is stored in this browser. It is not an account setting and it is not an API. A checked item is what the code does.
+
+- [x] Dark, light, AMOLED black, neon, and high contrast. Dark stays the default when nothing is saved. System follows `prefers-color-scheme` and updates if the device changes
+- [x] Custom accent. The chosen hue is shifted when the theme surfaces or the button label would fall below 4.5:1. Profile accent color is a different field
+- [x] The theme dialog previews the choice. Apply writes it. Cancel leaves the current theme
+- [x] Color, spacing, type, radius, shadow, and motion tokens live in `@7chat/ui/tokens.css`. Common transitions use 150–250ms. `prefers-reduced-motion` collapses those durations
+- [x] Focus uses the ring token. High contrast uses a 3px ring. Text, borders, and status dots meet the contrast checks in `@7chat/ui`
+
 ## Later, not in this milestone
 
 - Meilisearch. Message search is Postgres full-text for now

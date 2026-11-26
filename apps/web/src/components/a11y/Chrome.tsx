@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { useSession } from "@/stores/session";
+
+export { ThemeButton } from "@/components/a11y/ThemeDialog";
 
 export function SkipLink() {
   return (
@@ -17,24 +17,6 @@ export function OfflineNotice() {
     <p role="status" className="border-b bg-surface px-4 py-2 text-center text-xs">
       You are offline. This shell can load from the cache. Messages, sign-in, and voice need a connection.
     </p>
-  );
-}
-
-export function ThemeButton() {
-  const theme = useSession((state) => state.theme);
-  const toggleTheme = useSession((state) => state.toggleTheme);
-  const next = theme === "dark" ? "light" : "dark";
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      aria-pressed={theme === "dark"}
-      aria-label={`Switch to ${next} theme`}
-      onClick={toggleTheme}
-    >
-      {theme === "dark" ? "Light" : "Dark"}
-    </Button>
   );
 }
 

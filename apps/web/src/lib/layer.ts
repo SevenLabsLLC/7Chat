@@ -8,6 +8,8 @@ function focusables(node: HTMLElement): HTMLElement[] {
   ).filter((element) => element.tabIndex !== -1 && element.getClientRects().length > 0);
 }
 
+const layers: Array<() => void> = [];
+
 /** Move focus into a dialog or drawer, trap Tab, close on Escape, and restore focus on close. */
 export function useLayer<T extends HTMLElement>(open: boolean, onClose: () => void) {
   const ref = useRef<T>(null);
@@ -18,14 +20,18 @@ export function useLayer<T extends HTMLElement>(open: boolean, onClose: () => vo
     if (!open) return;
     const node = ref.current;
     const previously = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const close = () => onCloseRef.current();
+    layers.push(close);
     const initial = node ? focusables(node) : [];
     const field = initial.find((element) => element.matches("input, textarea, select"));
     (field ?? initial[0] ?? node)?.focus();
 
     function onKey(event: KeyboardEvent) {
+      if (layers[layers.length - 1] !== close) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        onCloseRef.current();
+        event.stopPropagation();
+        close();
         return;
       }
       if (event.key !== "Tab" || !node) return;
@@ -50,6 +56,8 @@ export function useLayer<T extends HTMLElement>(open: boolean, onClose: () => vo
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      const index = layers.lastIndexOf(close);
+      if (index >= 0) layers.splice(index, 1);
       previously?.focus();
     };
   }, [open]);
