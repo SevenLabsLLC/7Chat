@@ -190,6 +190,8 @@ Direct messages, group conversations, and text channels share one message table.
 
 `GET /api/v1/conversations/:id` returns `canSend`.
 
+`GET /api/v1/conversations/:id/mention-candidates` returns `{ people }` for mention autocomplete. The caller must be able to read the conversation. Direct and group chats return their members. A channel, including a thread started there, returns community members who have `ViewChannel` in that channel. A caller who cannot read it gets 403.
+
 `GET /api/v1/conversations/:id/messages?cursor=&limit=` returns a page of up to `limit` messages (default 50, max 100), oldest first inside the page. `nextCursor` is the id to pass to load older messages, or null. The cursor message itself is not repeated.
 
 `POST /api/v1/conversations/:id/messages` with `{ "content", "replyToId": null, "attachmentIds": [] }`. Content is markdown source, up to 4000 characters. An attachment-only message may omit content. The response returns that source, not HTML. `@username` mentions that match an account are stored and returned on `mentions`. Sends are rate limited. A forum channel's conversation rejects this route.

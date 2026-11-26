@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Message composer
+
+- The composer has an emoji picker, mention autocomplete for people who can read that conversation, and a markdown preview of the unsent draft. `@username` is highlighted in rendered messages. Code stays literal.
+- Drafts, paste, drop, and the phone Enter key are unchanged. There is no separate Enter versus Ctrl+Enter setting. This is not a GIF search. Files are not scanned. Messages are not end-to-end encrypted. This is not deployed.
+
 ## Unreleased — Appearance
 
 - Dark, light, AMOLED, neon, and high contrast themes, plus the system color scheme. The choice is saved in this browser. The dialog shows a preview before Apply.

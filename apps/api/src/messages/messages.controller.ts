@@ -105,6 +105,15 @@ export class MessagesController {
     return this.messages.markRead(user.id, params.id, body.messageId);
   }
 
+  @Get(":id/mention-candidates")
+  @ApiOperation({ summary: "People the caller can reach in this conversation, for mention autocomplete" })
+  mentionCandidates(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
+  ) {
+    return this.messages.mentionCandidates(user.id, params.id);
+  }
+
   @Get(":id")
   @ApiOperation({ summary: "One conversation the caller can read" })
   get(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
