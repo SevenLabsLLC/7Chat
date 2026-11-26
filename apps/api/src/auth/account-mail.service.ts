@@ -64,7 +64,7 @@ export class AccountMailService {
 
   async requestPasswordReset(input: PasswordResetRequestInput): Promise<{ ok: true }> {
     const user = await this.prisma.user.findUnique({ where: { email: input.email } });
-    if (!user) return { ok: true };
+    if (!user || user.bot) return { ok: true };
 
     await this.prisma.passwordResetToken.updateMany({
       where: { userId: user.id, usedAt: null },

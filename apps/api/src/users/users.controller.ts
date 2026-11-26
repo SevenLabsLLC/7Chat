@@ -4,6 +4,7 @@ import type { PublicUser } from "@7chat/types";
 import { updateProfileSchema, usernameParamSchema, type UpdateProfileInput } from "@7chat/validation";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { AuthGuard } from "../auth/auth.guard";
+import { UserOnlyGuard } from "../auth/user-only.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { UsersService } from "./users.service";
 
@@ -15,6 +16,7 @@ export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   @Patch("me")
+  @UseGuards(UserOnlyGuard)
   @ApiOperation({ summary: "Update the signed-in profile" })
   updateMe(
     @CurrentUser() user: PublicUser,

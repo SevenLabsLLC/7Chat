@@ -17,14 +17,14 @@ pnpm is the better fit for a long-lived monorepo:
 
 | Process | Now | Later |
 | --- | --- | --- |
-| `apps/api` | NestJS HTTP API and Socket.IO. Auth, communities, messages, attachments, search, notifications, forums, polls, bookmarks, presence, LiveKit tokens, and moderation | A dedicated fanout process only if this process should stop holding sockets |
+| `apps/api` | NestJS HTTP API and Socket.IO. Auth, communities, messages, attachments, search, notifications, forums, polls, bookmarks, presence, LiveKit tokens, moderation, bots, incoming webhooks, and slash commands | A dedicated fanout process only if this process should stop holding sockets |
 | `apps/web` | Vite React UI for communities, text, forums, friends, direct messages, and LiveKit calls | Other later clients |
 | `apps/gateway` | Exits after printing that realtime lives in the API | Optional Socket.IO fanout process. Not started |
 | `apps/worker` | BullMQ consumer for verification and password-reset mail | Other background jobs |
 | `apps/admin` | Staff UI: accounts, communities, session revoke, report queue, audit list. No admin MFA | Later staff tools |
 | `apps/android` | JVM bearer client with tests. No APK | Device UI |
 
-PostgreSQL is the system of record, including attachment metadata, the message search vector, voice-channel join rows, and moderation rows (warnings, timeouts, bans, appeals, keywords, reports, audit events). Redis holds auth, message, upload, search, voice-token, moderation, and report rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
+PostgreSQL is the system of record, including attachment metadata, the message search vector, voice-channel join rows, moderation rows (warnings, timeouts, bans, appeals, keywords, reports, audit events), and bot rows (accounts, token hashes, installs, incoming webhooks, slash commands, and command interactions). Redis holds auth, message, upload, search, voice-token, moderation, report, and webhook rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
 
 Uploaded bytes go to `UPLOAD_DIR` when `STORAGE_DRIVER=local`. `STORAGE_DRIVER=s3` uses the AWS SDK against `S3_BUCKET`. Message search is a Postgres `tsvector` and `plainto_tsquery`. Meilisearch is not part of this process.
 
@@ -45,7 +45,7 @@ Message sends stay on HTTP, where Zod, the channel permission check, and the sen
 | `@7chat/config` | `parseApiEnv` for the API process |
 | `@7chat/permissions` | Bigint permission bits, `hasPermission`, `assertPermission`. The API `PermissionsGuard` calls `checkPermission` |
 | `@7chat/ui` | Brand name, heptagon mark paths, and `tokens.css` for dark and light themes |
-| `@7chat/sdk` | `SevenChatClient` for register, login, logout, and me. Sends cookies and an optional bearer token |
+| `@7chat/sdk` | `SevenChatClient` for the HTTP API, including bots, incoming webhooks, and slash commands. Sends cookies, an optional bearer token, or `Authorization: Bot` when `getBotToken` is set |
 
 Packages compile to CommonJS so the Nest API can `require` them. Vite consumes that build.
 

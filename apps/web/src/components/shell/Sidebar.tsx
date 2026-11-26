@@ -49,6 +49,9 @@ function HomeSidebar() {
         <NavLink to="/profile" className={linkClass}>
           Profile
         </NavLink>
+        <NavLink to="/developers" className={linkClass}>
+          Developers
+        </NavLink>
         <NavLink to="/notifications" className={linkClass}>
           Notifications
         </NavLink>

@@ -1,6 +1,6 @@
 # Roadmap
 
-Status below describes the code in this repository. Milestone 1 and Milestone 2 record what those releases shipped. Milestone 5 is the current product. A checked item is in the tree. Unchecked items are not built.
+Status below describes the code in this repository. Milestone 1 and Milestone 2 record what those releases shipped. Milestone 6 is the current product. A checked item is in the tree. Unchecked items are not built.
 
 ## Milestone 1 — Foundation
 
@@ -102,9 +102,27 @@ Status: the items below are implemented and covered by integration tests that we
 - [x] Web controls for those actions sit in the community UI and are hidden without the permission. Dark stays the default theme. A narrow viewport still uses the drawer
 - [x] Zod on the new bodies. Moderation writes and report creation are rate limited per user
 
+## Milestone 6 — Bots and the developer platform
+
+Status: the items below are implemented and covered by integration tests that were run, plus a browser pass of the developer portal. A checked item is what the code does. Bots poll the API for slash commands. 7Chat does not call a URL the bot owner supplies. Incoming webhooks are the other direction: a caller POSTs into a text channel. There is no public bot directory.
+
+- [x] Bot accounts owned by a person. The bot is a user row with `bot: true`, a username, and a display name. Password login is rejected. The address is a non-routable placeholder, and a password reset for it does not send mail
+- [x] Bot tokens. 32 random bytes, SHA-256 at rest, shown once, revoked individually. Callers send `Authorization: Bot`. A revoked token is `401`. Listing a bot does not return the raw token
+- [x] Install and remove with `ManageCommunity`. The bot joins as a member on the default role. A ban blocks install. A member without `ManageCommunity` gets `403`. The bot cannot join a community on its own
+- [x] Installed bots use the same channel permission checks as other members for reads and sends. A private channel stays hidden. An uninstalled bot cannot post. Bots cannot open direct messages, send friend requests, moderate, mint voice tokens, or call the developer, admin, or community-management routes
+- [x] Incoming webhooks on text channels, created with `ManageChannels`. The token and execute path are returned once. `POST /api/v1/webhooks/:id/:token` needs no session. A bad or revoked token is `404`. Community keywords reject the post and do not store it. Posts are rate limited per webhook. Webhook messages show the webhook label and cannot be edited. Slow mode and timeouts are not applied to the webhook itself
+- [x] Slash commands, up to 25 per bot. A member with `SendMessages` invokes one in a text channel. If two installed bots share the name, the caller passes `botId`. The bot reads pending interactions and answers with a normal message. Unanswered interactions expire after 15 minutes. Direct messages, threads, forums, and voice channels do not run commands
+- [x] Developer portal in the web app: create a bot, reveal a token once, register commands, and delete the bot. Community settings install bots and create incoming webhooks. A text channel composer lists commands that start with `/` and sends a matching one as a command. An unknown `/word` is still a normal message
+- [x] `@7chat/sdk` methods for those routes. A client with `getBotToken` sends `Authorization: Bot`
+- [ ] Outgoing interaction callbacks. Bots poll. Nothing in this milestone POSTs to a URL the caller chooses
+- [ ] A gateway stream for bots. `apps/gateway` is still a stub. Bot replies are normal messages on the existing Socket.IO server
+- [ ] An install flow with granular scopes. Install grants the default member role only
+- [ ] Typed command arguments, autocomplete, and message components. A command takes one optional string
+- [ ] Slash commands in direct messages, threads, forums, or voice channels
+- [ ] A public bot directory, bot verification, or bot profile image upload
+
 ## Later, not in this milestone
 
-- Bots and a public API for them
 - Meilisearch. Message search is Postgres full-text for now
 - Browser push, notification email, and quiet-hour enforcement
 - Malware scanning. The scan hook records `not_scanned` only
@@ -115,4 +133,4 @@ Status: the items below are implemented and covered by integration tests that we
 
 ## Explicitly still out of scope
 
-Bots, slash commands, an Android device binary, a service worker, and web push. TOTP, WebAuthn, and profile image upload still return 501. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work above. The keyword list is not a classifier, and the report queue is not a case system.
+An Android device binary, a service worker, and web push. TOTP, WebAuthn, and profile image upload still return 501. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work above. The keyword list is not a classifier, and the report queue is not a case system. Outgoing bot callbacks, a public bot directory, and typed slash-command options are not part of Milestone 6.

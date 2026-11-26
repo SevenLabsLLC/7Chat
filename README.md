@@ -1,6 +1,6 @@
 # 7Chat
 
-7Chat is Seven Labs' real-time communications platform. Milestone 5 adds community moderation on top of LiveKit voice and video, communities, text, the Milestone 3 message features, email verification, password reset, a staff admin app, and a tested bearer client. Bots and an Android device app are not built yet.
+7Chat is Seven Labs' real-time communications platform. Milestone 6 adds bots, incoming webhooks, slash commands, and a developer portal on top of community moderation, LiveKit voice and video, communities, text, the Milestone 3 message features, email verification, password reset, a staff admin app, and a tested bearer client. An Android device app is not built yet.
 
 ## What works
 
@@ -14,11 +14,12 @@
 - Staff app at `apps/admin` (port 5174): a staff account can list recent users and communities, revoke sessions, read the report queue, and read a cross-community audit list. Staff is a server flag. TOTP is not implemented, so this app does not use admin MFA.
 - Community moderation for members with `ModerateMembers`: warn, timeout until a timestamp, kick, ban with a reason, unban, and decide one ban appeal. Accepting an appeal lifts the ban. A timed-out member cannot send in that community. Slow mode is seconds between messages on a text channel. A community keyword list blocks a matching message and writes an audit row. This is not machine-learning moderation.
 - A member can read their own warnings and file a report on a message or a user. Members with `ViewAuditLog` can read that community's audit log. Owners cannot be kicked or banned by a non-owner. A member cannot assign a role that grants a permission they do not already hold.
+- Bots: a signed-in person creates a bot, receives a token once, and a community manager installs it. The bot sends `Authorization: Bot` and uses the default member role. Incoming webhooks post into a text channel. Slash commands are read by the bot from the API. The developer page is in the web app. 7Chat does not call a URL you host.
 - Mail worker: `pnpm --filter @7chat/worker dev` consumes the BullMQ queue.
 
 ## What does not work yet
 
-TOTP and WebAuthn still return 501. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because profile image upload is not implemented. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or browser push. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no TURN and no end-to-end encryption. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. `apps/android` is a JVM bearer client with tests, not an installed app. The keyword list is not a machine-learning moderator, and reports are a queue rather than a trust-and-safety case system. See [ROADMAP.md](ROADMAP.md).
+TOTP and WebAuthn still return 501. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because profile image upload is not implemented. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or browser push. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no TURN and no end-to-end encryption. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. `apps/android` is a JVM bearer client with tests, not an installed app. The keyword list is not a machine-learning moderator, and reports are a queue rather than a trust-and-safety case system. Bots do not receive an outgoing HTTP callback, and there is no public bot directory. See [ROADMAP.md](ROADMAP.md).
 
 ## Workspace
 

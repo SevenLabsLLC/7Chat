@@ -31,6 +31,7 @@ import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { API_ENV } from "../env";
 import { AuthRateLimitGuard } from "./auth-rate-limit.guard";
 import { AuthGuard } from "./auth.guard";
+import { UserOnlyGuard } from "./user-only.guard";
 import { AccountMailService } from "./account-mail.service";
 import { AuthService } from "./auth.service";
 import { PermissionsGuard } from "./permissions.guard";
@@ -119,7 +120,7 @@ export class AuthController {
 
   @Post("email-verification/request")
   @HttpCode(202)
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, UserOnlyGuard)
   @ApiCookieAuth()
   @ApiBearerAuth()
   @ApiOperation({ summary: "Queue a verification message for the signed-in account" })

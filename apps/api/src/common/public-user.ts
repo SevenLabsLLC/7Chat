@@ -15,6 +15,7 @@ export interface UserRecord {
   accentColor: string;
   avatarUrl: string | null;
   bannerUrl: string | null;
+  bot: boolean;
 }
 
 export function toPublicUser(user: UserRecord): PublicUser {
@@ -33,6 +34,7 @@ export function toPublicUser(user: UserRecord): PublicUser {
     accentColor: user.accentColor,
     avatarUrl: user.avatarUrl,
     bannerUrl: user.bannerUrl,
+    bot: user.bot,
   };
 }
 
@@ -49,5 +51,6 @@ export function toPublicProfile(user: UserRecord, displayed: PresenceStatus): Pu
     accentColor: user.accentColor,
     avatarUrl: user.avatarUrl,
     bannerUrl: user.bannerUrl,
+    bot: user.bot,
   };
 }

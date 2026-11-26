@@ -18,6 +18,7 @@ Implemented when the tests are green:
 - Zod validation, CORS allowlist, auth, message, upload, search, and voice-token rate limits
 - Web rail, channels, messages, friends, direct messages, and the Milestone 3 controls
 - LiveKit room tokens for voice channels and direct or group calls. The web client joins, mutes, deafens, toggles camera and screen share, and shows LiveKit connection state. The API secret stays on the server. TURN is not configured
+- Bot accounts and bot tokens, incoming webhooks, and slash commands. Bots poll the API. The API does not call a URL the bot owner supplies. The web app has a developer portal
 
 Not implemented, even if a file or route exists:
 
@@ -28,7 +29,7 @@ Not implemented, even if a file or route exists:
 - Browser push, notification email, and quiet-hour enforcement. The preference fields exist and are not applied
 - A separate gateway process (`apps/gateway` prints a status and exits)
 - TURN and Grafana
-- Bots and slash commands. Community moderation is implemented. The keyword list is not machine-learning moderation, and reports are not a trust-and-safety case system
+- Outgoing bot callbacks, a public bot directory, and typed slash-command options. Community moderation is implemented. The keyword list is not machine-learning moderation, and reports are not a trust-and-safety case system
 - End-to-end encryption. Do not add copy that claims it
 
 If you add a feature, update [ROADMAP.md](ROADMAP.md) and [API.md](API.md) to match what a request actually does.

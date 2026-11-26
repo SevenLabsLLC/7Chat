@@ -1,4 +1,4 @@
-import type { AttachmentView, MessageView } from "@7chat/types";
+import type { AttachmentView, MessageView, SlashCommandView } from "@7chat/types";
 import { ApiError } from "@7chat/sdk";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -22,6 +22,7 @@ export function MessagePane({
   onBack,
   initialThreadId,
   call,
+  commandsCommunityId,
 }: {
   conversationId: string;
   title: string;
@@ -29,6 +30,7 @@ export function MessagePane({
   onBack?: () => void;
   initialThreadId?: string | null;
   call?: { kind: "dm" | "group"; title: string };
+  commandsCommunityId?: string;
 }) {
   const [threadId, setThreadId] = useState<string | null>(initialThreadId ?? null);
   if (threadId && !onBack) {
@@ -49,6 +51,7 @@ export function MessagePane({
         onBack={onBack}
         onOpenThread={onBack ? undefined : setThreadId}
         call={onBack ? undefined : call}
+        commandsCommunityId={onBack ? undefined : commandsCommunityId}
       />
   );
 }
@@ -60,6 +63,7 @@ function ConversationView({
   onBack,
   onOpenThread,
   call,
+  commandsCommunityId,
 }: {
   conversationId: string;
   title: string;
@@ -67,6 +71,7 @@ function ConversationView({
   onBack?: () => void;
   onOpenThread?: (threadId: string) => void;
   call?: { kind: "dm" | "group"; title: string };
+  commandsCommunityId?: string;
 }) {
   const queryClient = useQueryClient();
   const me = useSession((state) => state.user);
@@ -86,6 +91,12 @@ function ConversationView({
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [sending, setSending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [commandNotice, setCommandNotice] = useState<string | null>(null);
+  const commandQuery = useQuery({
+    queryKey: ["commands", commandsCommunityId],
+    queryFn: () => api.communityCommands(commandsCommunityId ?? ""),
+    enabled: Boolean(commandsCommunityId),
+  });
   const [, setTick] = useState(0);
 
   const conversation = useQuery({
@@ -183,6 +194,32 @@ function ConversationView({
       } else {
         const content = draft.trim();
         if (!content && pendingFiles.length === 0) return;
+        const slash =
+          commandsCommunityId && pendingFiles.length === 0 && !replyTo
+            ? /^\/([a-z0-9_-]{1,32})(?:\s+([\s\S]*))?$/i.exec(content)
+            : null;
+        if (slash) {
+          if (commandQuery.isLoading) {
+            setFormError("Commands are still loading.");
+            return;
+          }
+          const name = slash[1]?.toLowerCase() ?? "";
+          const hits = (commandQuery.data?.commands ?? []).filter((command) => command.name === name);
+          if (hits.length === 1 && hits[0]) {
+            await api.invokeCommand(conversationId, {
+              name,
+              argument: slash[2]?.trim() || undefined,
+              botId: hits[0].botId,
+            });
+            setDraft("");
+            setCommandNotice(`Sent /${name}. The bot answers in this channel.`);
+            return;
+          }
+          if (hits.length > 1) {
+            setFormError("More than one bot has that command. Pick one from the list.");
+            return;
+          }
+        }
         const message = await api.sendMessage(conversationId, {
           content: content || undefined,
           replyToId: replyTo?.id,
@@ -218,6 +255,7 @@ function ConversationView({
 
   function onDraft(value: string) {
     setDraft(value);
+    setCommandNotice(null);
     socket?.emit("typing:start", { conversationId });
   }
 
@@ -301,7 +339,7 @@ function ConversationView({
                 >
                   <MessageRow
                     message={message}
-                    mine={message.author.id === me?.id}
+                    mine={message.author.id === me?.id && !message.webhook}
                     selfId={me?.id}
                     onReply={() => {
                       setEditing(null);
@@ -448,6 +486,24 @@ function ConversationView({
                 ) : null}
               </div>
             ) : null}
+            {slashSuggestions(draft, commandQuery.data?.commands).length > 0 && !threadDraft && !pollMode ? (
+              <ul className="mb-2 space-y-1" aria-label="Slash commands">
+                {slashSuggestions(draft, commandQuery.data?.commands).map((command) => (
+                  <li key={command.id}>
+                    <button
+                      type="button"
+                      className="w-full rounded-md px-2 py-1 text-left text-sm hover:bg-surface"
+                      onClick={() => setDraft(`/${command.name} `)}
+                    >
+                      <span className="font-mono">/{command.name}</span>
+                      <span className="ml-2 text-muted">{command.description}</span>
+                      {command.botName ? <span className="ml-2 text-xs text-muted">{command.botName}</span> : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {commandNotice ? <p className="mb-2 text-sm text-muted">{commandNotice}</p> : null}
             <textarea
               value={threadDraft ? threadText : draft}
               onChange={(event) => (threadDraft ? setThreadText(event.target.value) : onDraft(event.target.value))}
@@ -547,6 +603,8 @@ function MessageRow({
       <div className="flex items-baseline gap-2">
         <span className="text-sm font-semibold" style={{ color: message.author.accentColor }}>
           {message.author.displayName}
+          {message.webhook ? <span className="ml-2 text-[10px] font-medium uppercase text-muted">Webhook</span> : null}
+          {!message.webhook && message.author.bot ? <span className="ml-2 text-[10px] font-medium uppercase text-muted">Bot</span> : null}
         </span>
         <time className="text-[11px] text-muted" dateTime={message.createdAt}>
           {when}
@@ -719,4 +777,11 @@ function FormAlert({ message }: { message: string | null }) {
       {message}
     </p>
   );
+}
+
+function slashSuggestions(draft: string, commands: SlashCommandView[] | undefined): SlashCommandView[] {
+  const match = /^\/([a-z0-9_-]*)$/i.exec(draft.trim());
+  if (!match || !commands) return [];
+  const prefix = (match[1] ?? "").toLowerCase();
+  return commands.filter((command) => command.name.startsWith(prefix)).slice(0, 8);
 }

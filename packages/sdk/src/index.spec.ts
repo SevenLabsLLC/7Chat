@@ -27,6 +27,20 @@ describe("SevenChatClient", () => {
     expect(headers.get("content-type")).toBe("application/json");
   });
 
+  it("sends a bot token as Authorization: Bot", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ interactions: [] }), { status: 200 }));
+    const client = new SevenChatClient({
+      baseUrl: "http://api.test",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      getSessionToken: () => "session-token",
+      getBotToken: () => "bot-token",
+    });
+    await client.botInteractions();
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api.test/api/v1/bots/@me/interactions");
+    expect(new Headers(init.headers).get("authorization")).toBe("Bot bot-token");
+  });
+
   it("raises ApiError on a failed response", async () => {
     const fetchImpl = vi.fn(async () => {
       return new Response(JSON.stringify({ message: "Invalid email/username or password" }), { status: 401 });

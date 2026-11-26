@@ -45,6 +45,7 @@ export function MemberList({ communityId }: { communityId: string }) {
                   <p className="truncate text-sm font-medium" style={{ color: member.user.accentColor }}>
                     {member.user.displayName}
                     {member.owner ? <span className="ml-1 text-[10px] uppercase text-muted">Owner</span> : null}
+                    {member.user.bot ? <span className="ml-1 text-[10px] uppercase text-muted">Bot</span> : null}
                   </p>
                   <p className="flex items-center gap-1 truncate text-xs text-muted">
                     <StatusDot status={status} />

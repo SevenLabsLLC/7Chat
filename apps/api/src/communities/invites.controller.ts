@@ -3,6 +3,7 @@ import { ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { PublicUser } from "@7chat/types";
 import { z } from "zod";
 import { AuthGuard } from "../auth/auth.guard";
+import { UserOnlyGuard } from "../auth/user-only.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { CommunitiesService } from "./communities.service";
@@ -18,7 +19,7 @@ const codeParam = z.object({
 
 @ApiTags("invites")
 @ApiCookieAuth()
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, UserOnlyGuard)
 @Controller("invites")
 export class InvitesController {
   constructor(private readonly communities: CommunitiesService) {}

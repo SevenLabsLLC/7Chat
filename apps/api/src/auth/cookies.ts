@@ -38,6 +38,14 @@ export function tokenFromCookieHeader(header: string | undefined, cookieName: st
   return null;
 }
 
+/** `Authorization: Bot <token>` is a bot credential, not a session. */
+export function readBotToken(req: Request): string | null {
+  const header = req.header("authorization");
+  if (!header) return null;
+  const match = /^Bot\s+(\S+)$/i.exec(header.trim());
+  return match?.[1] ? match[1] : null;
+}
+
 export function readSessionToken(req: Request, cookieName: string): string | null {
   const header = req.header("authorization");
   if (header?.toLowerCase().startsWith("bearer ")) {

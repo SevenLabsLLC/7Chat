@@ -63,7 +63,7 @@ Requires the cookie or bearer token. `200` `{ "user": { ... } }`. `401` if the s
 
 The JSON body includes `sessionToken` so a non-browser client can store it. The web app ignores that field and uses the cookie.
 
-`user` also includes `bio`, `status` (the saved preference: `online`, `idle`, `dnd`, or `offline`), `customStatus`, `pronouns`, `accentColor`, `avatarUrl`, `bannerUrl`, and `staff`. `staff` is assigned on the server. `status` here is the preference, not live presence. Live presence is `status` on a public profile.
+`user` also includes `bio`, `status` (the saved preference: `online`, `idle`, `dnd`, or `offline`), `customStatus`, `pronouns`, `accentColor`, `avatarUrl`, `bannerUrl`, `staff`, and `bot`. `staff` is assigned on the server. `bot` is true only for bot accounts created by a developer. `status` here is the preference, not live presence. Live presence is `status` on a public profile. Public profiles include `bot` as well.
 
 ## Email verification and password reset
 
@@ -319,6 +319,50 @@ Every completed action below writes an audit row. `GET /api/v1/communities/:id/a
 
 Audit action names: `member_warn`, `member_timeout`, `member_kick`, `member_ban`, `member_unban`, `ban_rejoin_blocked`, `ban_appeal_submit`, `ban_appeal_accept`, `ban_appeal_deny`, `slow_mode_update`, `keyword_add`, `keyword_remove`, `keyword_block`, `report_create`, `report_review`.
 
+## Bots
+
+A bot is a user account with `bot: true`. It cannot sign in with a password. Callers send `Authorization: Bot <token>`. That header does not fall through to the session cookie. `user.bot` is true on `GET /api/v1/auth/me` and on public profiles.
+
+These management routes need a user session. A bot token receives `403`.
+
+`POST /api/v1/developers/bots` with `{ name, username, description? }` creates the bot. `201` returns `{ id, userId, username, displayName, description, createdAt }`. The username follows the account rules. A taken username is `409`. An owner can have 20 bots.
+
+`GET /api/v1/developers/bots` lists the caller's bots.
+
+`GET /api/v1/developers/bots/:id` returns the same fields plus `tokens` and `commands`. Token objects are `{ id, label, createdAt, revokedAt, lastUsedAt }`. The raw token is not included.
+
+`PATCH /api/v1/developers/bots/:id` with `name` or `description` updates the bot. The username does not change.
+
+`DELETE /api/v1/developers/bots/:id` deletes the bot user, its tokens, installs, and commands.
+
+`POST /api/v1/developers/bots/:id/tokens` with optional `{ label }` returns the token metadata plus `token` once. `201`. A bot can have 5 live tokens. `DELETE /api/v1/developers/bots/:id/tokens/:tokenId` revokes one. A revoked token is `401` on later calls. Logout does not revoke bot tokens.
+
+`POST /api/v1/developers/bots/:id/commands` with `{ name, description }` registers a slash command. The name is stored lowercase, 1–32 characters, letters, numbers, `_`, or `-`. A duplicate name on that bot is `409`. A bot can have 25 commands. `GET` lists them. `DELETE /api/v1/developers/bots/:id/commands/:commandId` removes one.
+
+`POST /api/v1/communities/:id/bots` with `{ botId }` requires `ManageCommunity`. The bot becomes a member with the default role. It does not receive extra permissions. An active ban is `403`. Installing twice is `409`. `GET /api/v1/communities/:id/bots` lists installs for any member. `DELETE /api/v1/communities/:id/bots/:botId` removes the membership.
+
+An installed bot can read and send where that member role allows, including the existing message routes. A private channel is omitted and a direct read is `403`. A bot token cannot join a community, create one, manage roles or channels, call friends, moderation, voice, or admin routes, or open a direct message. Friend requests and direct messages aimed at a bot are `400`.
+
+`GET /api/v1/bots/@me/commands` and `GET /api/v1/bots/@me/interactions` require a bot token. A user session is `403`. Interactions are the pending slash commands for that bot, oldest first, at most 25. Each is `{ id, commandId, commandName, botId, communityId, channelId, conversationId, invokerId, invokerUsername, argument, createdAt }`. Rows older than 15 minutes are marked expired and are not listed.
+
+`POST /api/v1/bots/@me/interactions/:id` with `{ content }` posts that content as the bot in the channel. `201` returns `{ message }`. Answering twice is `409`. An expired command is `409`.
+
+## Incoming webhooks
+
+`POST /api/v1/communities/:id/channels/:channelId/webhooks` with `{ name }` requires `ManageChannels` and a text channel. `201` returns the webhook plus `token` and `executePath` (`/api/v1/webhooks/:id/:token`) once. A forum or voice channel is `400`. A channel can have 10 live webhooks. `GET /api/v1/communities/:id/webhooks` lists `{ id, communityId, channelId, name, createdAt }` and does not include tokens. `DELETE /api/v1/communities/:id/webhooks/:webhookId` revokes one.
+
+`POST /api/v1/webhooks/:id/:token` with `{ content, displayName? }` needs no session. `content` is 1–4000 characters. `displayName` is an optional one-line label for that post. The stored message uses the webhook name when `displayName` is omitted. `201` returns the message. `webhook` is `{ id, name }` and `author.displayName` is that label. The author id is the person who created the webhook. A missing webhook, a wrong token, and a revoked webhook are all `404`. A community keyword match is `400` and does not store the message. The route is rate limited per webhook (`WEBHOOK_RATE_LIMIT_MAX` per `WEBHOOK_RATE_LIMIT_WINDOW_SECONDS`, default 30 per 60 seconds) and sends the same rate-limit headers as other limits. Slow mode and community timeouts are not applied to webhook posts. Webhook messages cannot be edited.
+
+The API does not POST to a URL you choose. There is no outgoing webhook.
+
+## Slash commands
+
+`GET /api/v1/communities/:id/commands` lists commands from installed bots. Each item includes `botId`, `name`, `description`, and when listed here `botUsername` and `botName`.
+
+`POST /api/v1/conversations/:id/commands` with `{ name, argument?, botId? }` requires a user session and `SendMessages` in a text channel. `201` returns the interaction and does not create a message yet. An unknown command is `404`. Two installed bots with the same name and no `botId` is `409`. Direct messages, threads, forums, and voice channels are `400`. The argument is checked with the same timeout, slow mode, and keyword rules as a channel message. Invokes use the message rate-limit settings on a separate counter.
+
+A normal message whose text is `/not-a-command` is still a message. The API does not reserve every leading slash.
+
 ## Still not in this API
 
-Bots, browser push, notification email, malware scanning, anti-raid scoring, and an encryption API. Staff can list accounts, communities, reports, and audit events, and can revoke sessions and mark a report reviewed. That is not a trust-and-safety case system. Message bodies and attachment bytes are not end-to-end encrypted. Media through LiveKit is not end-to-end encrypted. Profile media upload is still `501`. TURN, stage channels, AFK channels, and push-to-talk are not implemented. TOTP and WebAuthn are not implemented, including for staff.
+Outgoing bot callbacks, a public bot directory, typed command arguments, browser push, notification email, malware scanning, anti-raid scoring, and an encryption API. Staff can list accounts, communities, reports, and audit events, and can revoke sessions and mark a report reviewed. That is not a trust-and-safety case system. Message bodies and attachment bytes are not end-to-end encrypted. Media through LiveKit is not end-to-end encrypted. Profile media upload is still `501`. TURN, stage channels, AFK channels, and push-to-talk are not implemented. TOTP and WebAuthn are not implemented, including for staff.

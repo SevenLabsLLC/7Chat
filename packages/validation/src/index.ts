@@ -420,3 +420,76 @@ export type AppealBodyInput = z.infer<typeof appealBodySchema>;
 export type SlowModeInput = z.infer<typeof slowModeSchema>;
 export type KeywordInput = z.infer<typeof keywordSchema>;
 export type CreateReportInput = z.infer<typeof createReportSchema>;
+
+export const botNameSchema = z.string().trim().min(1).max(64);
+
+export const createBotSchema = z.object({
+  name: botNameSchema,
+  username: usernameSchema,
+  description: z.string().trim().max(280).optional(),
+});
+
+export const updateBotSchema = z
+  .object({
+    name: botNameSchema.optional(),
+    description: z.string().trim().max(280).optional(),
+  })
+  .refine((value) => value.name !== undefined || value.description !== undefined, {
+    message: "No bot fields to update",
+  });
+
+export const createBotTokenSchema = z.object({
+  label: z.string().trim().min(1).max(32).optional(),
+});
+
+export const commandNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .regex(/^[A-Za-z0-9_-]+$/, "Use letters, numbers, underscores, or hyphens")
+  .transform((value) => value.toLowerCase());
+
+export const createCommandSchema = z.object({
+  name: commandNameSchema,
+  description: z.string().trim().min(1).max(100),
+});
+
+export const installBotSchema = z.object({
+  botId: z.string().min(1).max(40),
+});
+
+export const createWebhookSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+});
+
+export const webhookMessageSchema = z.object({
+  content: z.string().trim().min(1).max(4000),
+  displayName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .refine((value) => !/[\r\n]/.test(value), "Keep the display name on one line")
+    .optional(),
+});
+
+export const invokeCommandSchema = z.object({
+  name: commandNameSchema,
+  argument: z.string().trim().max(500).optional(),
+  botId: z.string().min(1).max(40).optional(),
+});
+
+export const respondInteractionSchema = z.object({
+  content: z.string().trim().min(1).max(4000),
+});
+
+export type CreateBotInput = z.infer<typeof createBotSchema>;
+export type UpdateBotInput = z.infer<typeof updateBotSchema>;
+export type CreateBotTokenInput = z.infer<typeof createBotTokenSchema>;
+export type CreateCommandInput = z.infer<typeof createCommandSchema>;
+export type InstallBotInput = z.infer<typeof installBotSchema>;
+export type CreateWebhookInput = z.infer<typeof createWebhookSchema>;
+export type WebhookMessageInput = z.infer<typeof webhookMessageSchema>;
+export type InvokeCommandInput = z.infer<typeof invokeCommandSchema>;
+export type RespondInteractionInput = z.infer<typeof respondInteractionSchema>;

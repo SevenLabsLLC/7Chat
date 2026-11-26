@@ -115,6 +115,13 @@ model User {
   reportsReviewed         ModerationReport[]       @relation("ReportReviewer")
   auditEvents             AuditEvent[]             @relation("AuditActor")
   auditTargets            AuditEvent[]             @relation("AuditTarget")
+  /// Bot accounts cannot sign in with a password. They authenticate with a bot token.
+  bot                     Boolean                  @default(false)
+  ownedBots               Bot[]                    @relation("BotOwner")
+  botAccount              Bot?                     @relation("BotAccount")
+  createdWebhooks         IncomingWebhook[]        @relation("WebhookCreator")
+  installedBots           BotInstall[]             @relation("BotInstaller")
+  commandInvocations      CommandInteraction[]     @relation("InteractionInvoker")
 }
 
 /// Opaque session. tokenHash is SHA-256 of the cookie/bearer secret. The raw token is never stored.
@@ -206,6 +213,9 @@ model Community {
   keywords    KeywordRule[]
   reports     ModerationReport[]
   auditEvents AuditEvent[]
+  botInstalls BotInstall[]
+  webhooks    IncomingWebhook[]
+  interactions CommandInteraction[]
 
   @@index([visibility, createdAt])
   @@index([ownerId])
@@ -278,6 +288,8 @@ model Channel {
   conversation Conversation?
   forumPosts   ForumPost[]
   voiceParticipants VoiceParticipant[]
+  webhooks     IncomingWebhook[]
+  interactions CommandInteraction[]
 
   @@index([communityId, position])
 }
@@ -342,6 +354,7 @@ model Conversation {
   readStates      ReadState[]
   attachments     Attachment[]
   mutes           ConversationMute[]
+  interactions    CommandInteraction[]
 
   @@index([kind])
   @@index([parentMessageId])
@@ -371,8 +384,13 @@ model Message {
   createdAt      DateTime     @default(now())
   editedAt       DateTime?
   deletedAt      DateTime?
+  /// Set when an incoming webhook posted this row. The visible name is webhookName, not the creator.
+  webhookId      String?
+  webhookName    String?
+  webhook        IncomingWebhook? @relation(fields: [webhookId], references: [id], onDelete: SetNull)
   /// Maintained by a Postgres trigger. The API does not write this column.
   searchVector   Unsupported("tsvector")?
+  interactionResponse CommandInteraction? @relation("InteractionResponse")
   mentions       Mention[]
   attachments    Attachment[]
   reactions      Reaction[]
@@ -382,6 +400,7 @@ model Message {
   notifications  Notification[]
 
   @@index([conversationId, createdAt, id])
+  @@index([webhookId])
 }
 
 model Mention {
@@ -734,4 +753,108 @@ model AuditEvent {
 
   @@index([communityId, createdAt])
   @@index([createdAt])
+}
+
+/// A bot is a user account owned by a person. Password login is rejected. Callers send `Authorization: Bot`.
+model Bot {
+  id          String               @id @default(cuid())
+  ownerId     String
+  owner       User                 @relation("BotOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  userId      String               @unique
+  user        User                 @relation("BotAccount", fields: [userId], references: [id], onDelete: Cascade)
+  description String               @default("")
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  tokens      BotToken[]
+  installs    BotInstall[]
+  commands    SlashCommand[]
+  interactions CommandInteraction[]
+
+  @@index([ownerId])
+}
+
+/// Raw token is shown once. Postgres stores SHA-256 only.
+model BotToken {
+  id         String    @id @default(cuid())
+  botId      String
+  bot        Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  label      String    @default("default")
+  createdAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+
+  @@index([botId])
+}
+
+model BotInstall {
+  communityId   String
+  botId         String
+  installedById String
+  createdAt     DateTime  @default(now())
+  community     Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  bot           Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  installedBy   User      @relation("BotInstaller", fields: [installedById], references: [id], onDelete: Cascade)
+
+  @@id([communityId, botId])
+  @@index([botId])
+}
+
+/// Incoming only. 7Chat does not POST to a URL the caller supplies.
+model IncomingWebhook {
+  id          String    @id @default(cuid())
+  communityId String
+  channelId   String
+  name        String
+  tokenHash   String    @unique
+  createdById String
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  channel     Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation("WebhookCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  messages    Message[]
+
+  @@index([communityId, channelId])
+}
+
+model SlashCommand {
+  id           String               @id @default(cuid())
+  botId        String
+  bot          Bot                  @relation(fields: [botId], references: [id], onDelete: Cascade)
+  name         String
+  description  String
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  interactions CommandInteraction[]
+
+  @@unique([botId, name])
+  @@index([botId])
+}
+
+/// A channel member invoked a slash command. The bot polls these rows. Nothing is sent to an external URL.
+model CommandInteraction {
+  id                String    @id @default(cuid())
+  commandId         String
+  command           SlashCommand @relation(fields: [commandId], references: [id], onDelete: Cascade)
+  botId             String
+  bot               Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  communityId       String
+  community         Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  channelId         String
+  channel           Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  conversationId    String
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  invokerId         String
+  invoker           User      @relation("InteractionInvoker", fields: [invokerId], references: [id], onDelete: Cascade)
+  argument          String    @default("")
+  /// pending, responded, or expired
+  status            String    @default("pending")
+  responseMessageId String?   @unique
+  responseMessage   Message?  @relation("InteractionResponse", fields: [responseMessageId], references: [id], onDelete: SetNull)
+  createdAt         DateTime  @default(now())
+  respondedAt       DateTime?
+
+  @@index([botId, status, createdAt])
+  @@index([communityId, createdAt])
 }

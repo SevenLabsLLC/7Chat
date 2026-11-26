@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — Milestone 6 bots and the developer platform
+
+- Bot accounts owned by a person, with hashed tokens shown once and `Authorization: Bot`. Password login is rejected. Installing a bot adds it as a member on the default role. A private channel stays closed, and an uninstalled bot cannot post.
+- Incoming webhooks for text channels. The execute path is returned once, keywords still apply, and posts are rate limited per webhook. The message shows the webhook label.
+- Slash commands in text channels. The bot polls pending interactions and answers with a message. Nothing is sent to a URL the owner supplies. Unanswered commands expire after 15 minutes.
+- Developer portal, community install and webhook controls, and `@7chat/sdk` methods. Outgoing callbacks, a public directory, and typed command options are not in this release. Messages are not end-to-end encrypted.
+
 ## 0.5.0 — Milestone 5 moderation
 
 - Community warnings, timeouts, kicks, bans, unbans, and one appeal per ban. Accepting an appeal lifts the ban. A timed-out member cannot send in that community. Tests cover the send refusal, ban rejoin refusal, non-moderator 403, owner protection, and the appeal.

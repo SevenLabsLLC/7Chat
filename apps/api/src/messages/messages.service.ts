@@ -82,8 +82,66 @@ export class MessagesService {
   }
 
   async open(userId: string, input: CreateConversationInput) {
+    const actor = await this.prisma.user.findUnique({ where: { id: userId }, select: { bot: true } });
+    if (actor?.bot) throw new ForbiddenException("Bot accounts cannot open direct messages");
     if (input.kind === "dm") return this.openDm(userId, input.username);
     return this.openGroup(userId, input.usernames, input.name);
+  }
+
+  async createIncomingWebhookMessage(input: {
+    actorId: string;
+    conversationId: string;
+    communityId: string;
+    channelId: string;
+    content: string;
+    webhook: { id: string; name: string };
+  }): Promise<MessageView> {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: input.conversationId },
+      include: { channel: { select: { id: true, communityId: true, type: true } } },
+    });
+    if (
+      !conversation ||
+      conversation.kind !== "channel" ||
+      !conversation.channel ||
+      conversation.channel.id !== input.channelId ||
+      conversation.channel.communityId !== input.communityId ||
+      conversation.channel.type !== "text"
+    ) {
+      throw new BadRequestException("Incoming webhooks post in text channels");
+    }
+    const content = input.content.trim();
+    await this.moderation.assertContent(input.actorId, input.communityId, input.channelId, content);
+    const mentioned = await this.lookupMentions(content);
+    const createdId = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.message.create({
+        data: {
+          conversationId: input.conversationId,
+          authorId: input.actorId,
+          content,
+          webhookId: input.webhook.id,
+          webhookName: input.webhook.name,
+          mentions: { create: mentioned.map((user) => ({ userId: user.id })) },
+        },
+      });
+      await tx.conversation.update({ where: { id: input.conversationId }, data: { updatedAt: new Date() } });
+      return created.id;
+    });
+    const view = await this.presentById(input.actorId, input.conversationId, createdId);
+    await this.notifications.onMessage({
+      conversationId: input.conversationId,
+      authorId: input.actorId,
+      authorName: view.author.displayName,
+      messageId: view.id,
+      excerpt: excerpt(content),
+      mentionUserIds: view.mentions.map((mention) => mention.userId),
+      replyToId: null,
+      replyToAuthorId: null,
+      communityId: input.communityId,
+      channelId: input.channelId,
+    });
+    this.realtime.messageCreated(view, { communityId: input.communityId });
+    return view;
   }
 
   async get(userId: string, conversationId: string): Promise<ConversationDetail> {
@@ -269,6 +327,7 @@ export class MessagesService {
     const access = await this.access.assertConversation(userId, conversationId, "read");
     const existing = await this.requireMessage(conversationId, messageId);
     if (existing.deletedAt) throw new BadRequestException("That message was deleted");
+    if (existing.webhookId) throw new BadRequestException("Webhook messages cannot be edited");
     if (existing.authorId !== userId) throw new ForbiddenException("You can only edit your own messages");
     await this.moderation.assertCanEdit(userId, access, content);
     const mentioned = await this.lookupMentions(content);
@@ -367,6 +426,7 @@ export class MessagesService {
   private async openDm(userId: string, username: string) {
     const peer = await this.prisma.user.findUnique({ where: { username } });
     if (!peer) throw new NotFoundException("User not found");
+    if (peer.bot) throw new BadRequestException("Bot accounts cannot join direct messages");
     if (peer.id === userId) throw new BadRequestException("Choose someone else");
     if (await this.access.isBlocked(userId, peer.id)) {
       throw new ForbiddenException("You cannot message this person");
@@ -393,6 +453,7 @@ export class MessagesService {
     const unique = [...new Set(usernames)];
     const peers = await this.prisma.user.findMany({ where: { username: { in: unique } } });
     if (peers.length !== unique.length) throw new NotFoundException("One or more usernames were not found");
+    if (peers.some((peer) => peer.bot)) throw new BadRequestException("Bot accounts cannot join direct messages");
     if (peers.some((peer) => peer.id === userId)) throw new BadRequestException("Leave yourself out of the list");
     for (const peer of peers) {
       if (await this.access.isBlocked(userId, peer.id)) {

@@ -55,7 +55,7 @@ export class AuthService {
     }
 
     const matches = await this.passwords.verify(user.passwordHash, input.password);
-    if (!matches) {
+    if (!matches || user.bot) {
       throw new UnauthorizedException("Invalid email/username or password");
     }
 
