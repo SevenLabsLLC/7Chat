@@ -41,6 +41,21 @@ describe("SevenChatClient", () => {
     expect(new Headers(init.headers).get("authorization")).toBe("Bot bot-token");
   });
 
+  it("uploads an avatar as multipart without a json content type", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ id: "u1" }), { status: 201 }));
+    const client = new SevenChatClient({
+      baseUrl: "http://api.test",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    const file = new File([new Uint8Array([1, 2, 3])], "face.png", { type: "image/png" });
+    await client.uploadAvatar(file);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api.test/api/v1/users/me/avatar");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(new Headers(init.headers).get("content-type")).toBeNull();
+  });
+
   it("raises ApiError on a failed response", async () => {
     const fetchImpl = vi.fn(async () => {
       return new Response(JSON.stringify({ message: "Invalid email/username or password" }), { status: 401 });

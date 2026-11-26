@@ -28,7 +28,7 @@ Not implemented, even if a file or route exists:
 
 - TOTP and WebAuthn (HTTP 501). Email verification and password reset are implemented
 - An Android device UI and APK. `apps/android` is a tested JVM bearer client
-- Profile image upload (`POST /api/v1/users/me/media` returns 501). Avatar and banner are URLs. Message attachments are a different route
+- Profile and community image upload. Avatar, banner, icon, and community banner can be uploaded files. Older `http(s)` URL values still render. Message attachments are a different route. Uploaded images are not malware-scanned
 - Malware scanning. Attachment rows record `not_scanned`. Do not claim a file was scanned
 - Browser push, notification email, and quiet-hour enforcement. The preference fields exist and are not applied
 - A separate gateway process (`apps/gateway` prints a status and exits)

@@ -5,6 +5,7 @@ import { StatusDot, statusLabel } from "@/components/people/StatusDot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { mediaUrl } from "@/lib/media";
 import { errorText } from "@/lib/errors";
 import { useSession } from "@/stores/session";
 import { useLivePresence } from "@/stores/presence";
@@ -111,7 +112,7 @@ export function ProfileList({ people, empty }: { people: PublicProfile[]; empty:
 
 function Avatar({ profile }: { profile: PublicProfile }) {
   if (profile.avatarUrl) {
-    return <img src={profile.avatarUrl} alt="" className="h-8 w-8 rounded-md object-cover" />;
+    return <img src={mediaUrl(profile.avatarUrl, 64)} alt="" className="h-8 w-8 rounded-md object-cover" />;
   }
   return (
     <span

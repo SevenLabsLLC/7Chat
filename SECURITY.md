@@ -20,6 +20,7 @@ Threat model: protect account passwords and session secrets, and authorize every
 - Socket.IO rejects the handshake unless the cookie or bearer token resolves to a live session. Bearer wins over the cookie, matching HTTP.
 - Messages are stored as markdown source. The web renderer escapes `<`, `>`, and the other HTML characters before it adds formatting tags, so a message cannot run a script or an event handler. That escaping does not inspect uploaded bytes.
 - Attachment upload checks the declared type, the extension, and the file signature against an allowlist, and rejects files over `ATTACHMENT_MAX_BYTES`. Uploads and search are rate limited per user with the same Redis-or-process-local counter as messages. Download checks that the caller can read the conversation the file is attached to. A stored `communityId` that does not match that conversation is refused. Images are served inline. Other types use `Content-Disposition: attachment`. Every download sets `X-Content-Type-Options: nosniff`. `scanStatus` stays `not_scanned`. No malware scanner runs.
+- Profile and community images check the file signature, reject SVG and HTML, re-encode to WebP, and drop location metadata. Reading the bytes requires a session. A private community image also requires membership. Replacing or removing an image deletes the previous stored object. These files are not malware-scanned. An older `http(s)` URL is still returned as stored and is not fetched by the API.
 - Search only queries conversation ids the caller can read. An empty readable set returns no hits.
 - Direct messages are refused when either person has blocked the other. Group and channel reads still require membership or channel permission. Thread reads use the parent conversation's access check.
 - Email verification and password reset tokens are 32 random bytes. Postgres stores SHA-256 only. A reset revokes every live session for that account. The reset request does not say whether the email exists.
@@ -50,7 +51,7 @@ Threat model: protect account passwords and session secrets, and authorize every
 - Session rotation on login beyond issuing a new row (old rows remain until they expire or are logged out). Login does not revoke other sessions.
 - Audit logging of events other than the moderation actions in Milestone 5. Login, role edits, and message deletes are not audit rows.
 - End-to-end encryption. Message text and attachment bytes are stored in the clear. Do not describe 7Chat as an E2E product.
-- Profile image upload. Avatar and banner fields are URLs the client sends. `POST /api/v1/users/me/media` returns 501. Message attachments are stored separately and are not a scan of those URLs.
+- Fetching an older avatar or banner `http(s)` URL. The API stores the URL and does not download it. Message attachments are a separate object and are not a scan of that URL.
 - Malware scanning, browser push, notification email, and quiet-hour enforcement.
 - A separate realtime process, TURN, machine-learning moderation, a trust-and-safety case system, and anti-raid scoring.
 - Outgoing bot callbacks, a public bot directory, and typed slash-command arguments. Incoming webhooks do not use the author's slow mode or community timeout. Webhook posts are limited per webhook id, not per caller address.

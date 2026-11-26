@@ -10,6 +10,7 @@ import { API_ENV } from "./env";
 import { ForumsModule } from "./forums/forums.module";
 import { FriendsModule } from "./friends/friends.module";
 import { HealthModule } from "./health/health.module";
+import { MediaModule } from "./media/media.module";
 import { MessagesModule } from "./messages/messages.module";
 import { ModerationModule } from "./moderation/moderation.module";
 import { NotificationsModule } from "./notifications/notifications.module";
@@ -53,6 +54,7 @@ export class AppModule {
         FriendsModule,
         NotificationsModule,
         MessagesModule,
+        MediaModule,
         ModerationModule,
         CommunitiesModule,
         AttachmentsModule,

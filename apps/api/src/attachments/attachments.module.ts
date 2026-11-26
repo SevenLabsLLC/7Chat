@@ -22,6 +22,6 @@ import { OBJECT_STORAGE, createObjectStorage } from "./storage";
       useFactory: (env: ApiEnv) => createObjectStorage(env),
     },
   ],
-  exports: [AttachmentsService],
+  exports: [AttachmentsService, MultipartUploads, OBJECT_STORAGE],
 })
 export class AttachmentsModule {}

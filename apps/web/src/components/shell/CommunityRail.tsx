@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/errors";
+import { mediaUrl } from "@/lib/media";
 import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/stores/session";
 
@@ -59,7 +60,7 @@ export function CommunityRail() {
               }`}
             >
               {community.iconUrl ? (
-                <img src={community.iconUrl} alt="" className="h-full w-full object-cover" />
+                <img src={mediaUrl(community.iconUrl, 64)} alt="" className="h-full w-full object-cover" />
               ) : (
                 community.name.slice(0, 2).toUpperCase()
               )}
@@ -84,12 +85,17 @@ function CreateCommunity({ onClose, onCreated }: { onClose: () => void; onCreate
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<"public" | "private">("public");
-  const [iconUrl, setIconUrl] = useState("");
+  const [icon, setIcon] = useState<File | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (createdId) {
+      onCreated(createdId);
+      return;
+    }
     setPending(true);
     setError(null);
     try {
@@ -97,8 +103,17 @@ function CreateCommunity({ onClose, onCreated }: { onClose: () => void; onCreate
         name,
         description,
         visibility,
-        iconUrl: iconUrl.trim() ? iconUrl.trim() : null,
       });
+      if (icon) {
+        try {
+          await api.uploadCommunityIcon(detail.community.id, icon);
+        } catch (caught) {
+          setCreatedId(detail.community.id);
+          setError(errorText(caught, "The community was created, but the icon was not saved."));
+          setPending(false);
+          return;
+        }
+      }
       onCreated(detail.community.id);
     } catch (caught) {
       setError(errorText(caught, "The community was not created."));
@@ -125,14 +140,26 @@ function CreateCommunity({ onClose, onCreated }: { onClose: () => void; onCreate
             <option value="private">Private — invite only</option>
           </select>
         </Field>
-        <Field label="Icon URL">
-          <Input value={iconUrl} onChange={(event) => setIconUrl(event.target.value)} placeholder="https://" />
+        <Field label="Icon">
+          <input
+            className="block w-full text-sm"
+            type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp"
+            aria-label="Community icon"
+            onChange={(event) => setIcon(event.target.files?.[0] ?? null)}
+          />
         </Field>
-        <p className="mt-2 text-xs text-muted">File upload is not available. Paste an https image URL or leave this blank.</p>
+        <p className="mt-2 text-xs text-muted">PNG, JPEG, GIF, or WebP. Leave this blank to create the community without an icon.</p>
         <FormError message={error} />
-        <Button className="mt-4" type="submit" disabled={pending || name.trim().length === 0}>
-          {pending ? "Creating…" : "Create community"}
-        </Button>
+        {createdId ? (
+          <Button className="mt-4" type="button" onClick={() => onCreated(createdId)}>
+            Open community
+          </Button>
+        ) : (
+          <Button className="mt-4" type="submit" disabled={pending || name.trim().length === 0}>
+            {pending ? "Creating…" : "Create community"}
+          </Button>
+        )}
       </form>
     </Dialog>
   );

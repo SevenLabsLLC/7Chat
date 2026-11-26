@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { CommunityBotsSection, CommunityWebhooksSection } from "@/components/developers/DeveloperPanels";
+import { ImageFileControl } from "@/components/media/ImageFileControl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -110,14 +111,49 @@ function CommunityForm({ communityId }: { communityId: string }) {
     }
   }
 
+  async function refresh() {
+    await queryClient.invalidateQueries({ queryKey: ["community", communityId] });
+    await queryClient.invalidateQueries({ queryKey: ["communities"] });
+  }
+
   return (
-    <form onSubmit={(event) => void save(event)} className="space-y-3">
+    <section className="space-y-3">
       <h2 className="text-lg font-semibold">Details</h2>
-      <Input value={name} onChange={(event) => setName(event.target.value)} aria-label="Community name" />
-      <Input value={description} onChange={(event) => setDescription(event.target.value)} aria-label="Description" />
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
-      <Button type="submit">Save details</Button>
-    </form>
+      <ImageFileControl
+        label="Icon"
+        url={community?.iconUrl}
+        size={128}
+        frameClassName="h-16 w-16 rounded-md"
+        onFile={async (file) => {
+          await api.uploadCommunityIcon(communityId, file);
+          await refresh();
+        }}
+        onRemove={async () => {
+          await api.deleteCommunityIcon(communityId);
+          await refresh();
+        }}
+      />
+      <ImageFileControl
+        label="Banner"
+        url={community?.bannerUrl}
+        size={960}
+        frameClassName="h-24 w-full rounded-md"
+        onFile={async (file) => {
+          await api.uploadCommunityBanner(communityId, file);
+          await refresh();
+        }}
+        onRemove={async () => {
+          await api.deleteCommunityBanner(communityId);
+          await refresh();
+        }}
+      />
+      <form onSubmit={(event) => void save(event)} className="space-y-3">
+        <Input value={name} onChange={(event) => setName(event.target.value)} aria-label="Community name" />
+        <Input value={description} onChange={(event) => setDescription(event.target.value)} aria-label="Description" />
+        {error ? <p className="text-sm text-danger">{error}</p> : null}
+        <Button type="submit">Save details</Button>
+      </form>
+    </section>
   );
 }
 

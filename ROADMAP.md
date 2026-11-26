@@ -28,7 +28,7 @@ Status: complete for the items checked here. Verification commands and results a
 
 Status: the items below are implemented and covered by tests that were run, or by a browser pass of the main web path. Unchecked items in later sections are not built.
 
-- [x] Profiles: display name, bio, status preference (online, idle, dnd, offline), custom status, optional pronouns, accent color. Avatar and banner are URL fields. `POST /api/v1/users/me/media` returns 501. Object storage upload does not work
+- [x] Profiles: display name, bio, status preference (online, idle, dnd, offline), custom status, optional pronouns, accent color. Milestone 2 stored avatar and banner as URL fields. Direct upload is in the profile images section below
 - [x] Friends: request, accept, decline, cancel, remove, block, and mutual friends for two users
 - [x] Communities: create, icon and banner URL fields, public or private, invite create / revoke / join, categories, text channels, leave, owner stored on the community. Discovery is a list of public communities
 - [x] Permissions: owner bypass, default member role, custom roles, explicit allow and deny, channel overrides. Enforced on the server for reads and writes. A member without access cannot read or post in a private channel and cannot manage roles
@@ -40,7 +40,7 @@ Status: the items below are implemented and covered by tests that were run, or b
 - [x] Web navigation: community rail, channel sidebar, virtualized message list with cursor pages, composer, member list, friends, direct messages. Dark theme is the default. Light theme still works. Below the `lg` breakpoint the rail and sidebar are a drawer, not a squeezed desktop layout
 - [x] `apps/gateway` stays a stub. Realtime is in the NestJS process so the socket uses the same session and permission checks as HTTP. The gateway package is the later fanout seam, not a second server
 
-Not in Milestone 2, and not claimed there: attachments, reactions, threads, search, forums, polls, bookmarks, voice, video, LiveKit, moderation actions, bots, the admin dashboard, Android, email verification, TOTP, WebAuthn, object-storage upload, and end-to-end encryption. Milestone 3 adds the message features and the mail, staff, and bearer client in the next sections. Avatar upload is still the 501 route.
+Not in Milestone 2, and not claimed there: attachments, reactions, threads, search, forums, polls, bookmarks, voice, video, LiveKit, moderation actions, bots, the admin dashboard, Android, email verification, TOTP, WebAuthn, object-storage upload, and end-to-end encryption. Milestone 3 adds the message features and the mail, staff, and bearer client in the next sections. Avatar upload was not part of Milestone 2.
 
 ## Milestone 3 — Messages beyond plain text
 
@@ -130,7 +130,7 @@ The authenticated shell uses the same routes, session cookie, and API. This pass
 - [x] Below 768px, communities and channels share a drawer. The composer adds the keyboard overlap from the visual viewport and the safe area. On a narrow screen or a coarse pointer, Enter inserts a line.
 - [x] A text message shows above the composer while the request is in flight. A failed send can be retried. The socket echo and a reconnect refetch remove that row when the saved message is the same payload, so it is not listed twice. A second Enter does not post the same draft twice.
 - [x] Each conversation keeps its composer draft, including selected files, in `sessionStorage` until the send starts. Switching direct messages no longer carries the previous draft into the next conversation. Editing uses a separate field.
-- [x] Profile fields the API already accepts are labeled and previewed in the form. Avatar and banner stay URLs. Profile image upload still returns 501.
+- [x] Profile fields the API already accepts are labeled and previewed in the form. That pass left avatar and banner as URL fields. The file picker is in the profile images section below.
 - [x] Files can be attached from the picker, a paste, or a drop, up to four. The server still checks type and size. Nothing here scans a file.
 - [x] Dialogs and the narrow drawers close on Escape, trap focus, and restore it. Deleting a message asks first. The skip link still targets `#main`.
 
@@ -151,6 +151,15 @@ Status: the items below are implemented and covered by tests that were run, plus
 
 Not in this milestone: TOTP, WebAuthn, CAPTCHA, revoking other sessions on login, a managed database, horizontal scaling, a scheduled offsite backup, a container image scan, log shipping, TURN, and a live deploy.
 
+## Profile and community images
+
+Status: implemented and covered by API tests that were run. A checked item is what the code does. These files are not malware-scanned. Older `http(s)` URL values still render.
+
+- [x] `POST` and `DELETE` for the signed-in user's avatar and banner. `POST` and `DELETE` for a community icon and banner require `ManageCommunity`
+- [x] The file signature is checked. SVG and HTML are rejected. Bytes are re-encoded to WebP, location metadata is removed, and size variants are stored without enlarging a small source. A GIF keeps its first frame
+- [x] Reading the bytes requires a session. A private community image also requires membership. Replacing or removing an image deletes the previous stored file. Local disk is the default. `STORAGE_DRIVER=s3` uses the existing S3 settings
+- [x] Profile and community forms use a file picker. The web shell layout from the phone and draft pass is unchanged aside from those fields and image `src` values
+
 ## Later, not in this milestone
 
 - Meilisearch. Message search is Postgres full-text for now
@@ -162,4 +171,4 @@ Not in this milestone: TOTP, WebAuthn, CAPTCHA, revoking other sessions on login
 
 ## Explicitly still out of scope
 
-An Android device binary and web push. The shell service worker does not deliver push and does not store API responses. TOTP, WebAuthn, and profile image upload still return 501. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work. The keyword list is not a classifier, and the report queue is not a case system. Outgoing bot callbacks, a public bot directory, and typed slash-command options are not part of Milestone 6. Log shipping, a managed database, and a live deploy are not part of Milestone 7.
+An Android device binary and web push. The shell service worker does not deliver push and does not store API responses. TOTP and WebAuthn still return 501. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work. The keyword list is not a classifier, and the report queue is not a case system. Outgoing bot callbacks, a public bot directory, and typed slash-command options are not part of Milestone 6. Log shipping, a managed database, and a live deploy are not part of Milestone 7. Malware scanning is not implemented.

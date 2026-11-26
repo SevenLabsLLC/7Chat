@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Profile and community images
+
+- Signed-in users can upload and remove an avatar and a banner. Community icon and banner upload and removal require `ManageCommunity`.
+- The file signature is checked. SVG and HTML are rejected. Bytes are re-encoded to WebP, location metadata is removed, and size variants are not enlarged past the source. A session is required to read the bytes. Replacing or removing an image deletes the previous stored file.
+- Local disk remains the default. S3 is used when `STORAGE_DRIVER=s3` is already configured. Older `http(s)` URLs still render. The profile and community forms use a file picker. These files are not malware-scanned. Messages are not end-to-end encrypted.
+
 ## 0.7.0 — Milestone 7 production hardening
 
 - API content security policy, closed unless Swagger is on. Web nginx sends frame denial, `nosniff`, and a page policy that still allows accent-color style attributes and LiveKit blob workers. API responses are `private, no-store`. Hashed assets are immutable.
