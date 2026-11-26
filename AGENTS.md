@@ -19,7 +19,8 @@ Implemented when the tests are green:
 - Web rail, channels, messages, friends, direct messages, and the Milestone 3 controls
 - LiveKit room tokens for voice channels and direct or group calls. The web client joins, mutes, deafens, toggles camera and screen share, and shows LiveKit connection state. The API secret stays on the server. TURN is not configured
 - Bot accounts and bot tokens, incoming webhooks, and slash commands. Bots poll the API. The API does not call a URL the bot owner supplies. The web app has a developer portal
-- A web app manifest and a service worker that caches the shell. It does not cache API responses and it does not deliver web push
+- A web app manifest and a service worker that caches the shell. It does not cache API responses, does not store message text, and does not deliver web push
+- Browser Notification API alerts for mentions and direct messages while a signed-in tab is hidden. The notifications page is the only permission prompt. Per-conversation mute and a profile status of `dnd` suppress them. This is not web push
 - `GET /api/v1/metrics`, Prometheus, and Grafana in the `observability` profile. Logs are not shipped
 - `backup-postgres.sh` and `restore-postgres.sh`. Redis is not the backup
 - `docker-compose.production.yml` for a TLS host you run. It is not a live deploy
@@ -30,7 +31,7 @@ Not implemented, even if a file or route exists:
 - An Android device UI and APK. `apps/android` is a tested JVM bearer client
 - Profile and community image upload. Avatar, banner, icon, and community banner can be uploaded files. Older `http(s)` URL values still render. Message attachments are a different route. Uploaded images are not malware-scanned
 - Malware scanning. Attachment rows record `not_scanned`. Do not claim a file was scanned
-- Browser push, notification email, and quiet-hour enforcement. The preference fields exist and are not applied
+- Web push, notification email, and quiet-hour enforcement. The preference fields exist and are not applied. A hidden tab can show a local notification; the service worker does not subscribe to push and does not store message text
 - A separate gateway process (`apps/gateway` prints a status and exits)
 - TURN. Grafana in the observability profile is a local dashboard, not an alert system
 - Outgoing bot callbacks, a public bot directory, and typed slash-command options. Community moderation is implemented. The keyword list is not machine-learning moderation, and reports are not a trust-and-safety case system

@@ -50,7 +50,7 @@ Status: the items below are implemented and covered by integration tests that we
 - [x] Emoji reactions add and remove, with `SendMessages` required, and `reaction:update` on the existing Socket.IO server
 - [x] Threads started from a message. Replies, listing, and unread counts use the same read-state rows as other conversations. A person who cannot read the parent conversation cannot read the thread
 - [x] Message search across communities and direct messages the caller can read. A private channel the caller cannot view is excluded. Tests cover that isolation
-- [x] In-app notifications for mentions, replies, and friend requests. Unread rows with the same target are updated instead of duplicated. Per-conversation mute suppresses mention and reply notifications. Browser push, email, and quiet hours are stored as a seam and are not delivered or enforced
+- [x] In-app notifications for mentions, replies, and friend requests. Unread rows with the same target are updated instead of duplicated. Per-conversation mute suppresses mention and reply notifications. Web push, email, and quiet hours are stored as a seam and are not delivered or enforced. A hidden tab can show a local notification; that behavior is in the browser alerts section
 - [x] Forum channels, separate from text channels, with create, list, and reply
 - [x] Polls in a channel or direct message. One vote per person, and that vote can be changed until the author or a community manager closes the poll. Counts update live
 - [x] Bookmarks for a message the caller can read, plus list and unsave. A message in a channel the caller cannot read cannot be saved
@@ -146,7 +146,7 @@ Status: the items below are implemented and covered by tests that were run, plus
 - [x] Compose profile `observability` runs Prometheus and Grafana. Grafana loads a provisioned API dashboard. The local admin password defaults to `7chat`. The `turn` profile is still a notice
 - [x] `infrastructure/scripts/backup-postgres.sh` writes a custom-format dump and, when `UPLOAD_DIR` is a directory, a tar of those bytes. `restore-postgres.sh` refuses to run without `--yes`. Redis is not the backup. S3 objects are not downloaded
 - [x] Skip link, named theme controls, Escape and focus on dialogs and the narrow drawers, an offline status, and reduced motion
-- [x] Web app manifest and a service worker that caches the shell. API and socket traffic are not cached. The offline copy says messages, sign-in, and voice need a connection. Web push is not implemented
+- [x] Web app manifest and a service worker that caches the shell. API and socket traffic are not cached. Message text is not cached. The offline copy says messages, sign-in, and voice need a connection. Web push is not implemented. Browser alerts while a tab is open are in the browser alerts section
 - [x] `docker-compose.production.yml` publishes 80 and 443, does not publish Postgres or Redis, sets secure cookies, turns Swagger off, and requires Redis for rate limits. `infrastructure/scripts/lab-tls.sh` writes a 30-day localhost certificate. That file is not a deploy
 
 Not in this milestone: TOTP, WebAuthn, CAPTCHA, revoking other sessions on login, a managed database, horizontal scaling, a scheduled offsite backup, a container image scan, log shipping, TURN, and a live deploy.
@@ -187,10 +187,20 @@ Status: the signed-in shell opens one jump list from the keyboard. It reads the 
 - [x] The list is communities the caller has joined, the channels `GET /api/v1/communities/:id` already returns for those communities, and the caller's direct and group conversations. A private channel the caller cannot view is omitted. A public community the caller has not joined is omitted
 - [x] The panel uses the theme tokens and stays within the viewport at desktop width and at 390px
 
+## Browser alerts
+
+Status: the web client below is implemented. A checked item is what the code does. The tab has to stay open. This is the browser Notification API, not web push. No push service, Firebase project, or extra key is used. The service worker does not store message text. Quiet hours stay stored and are not applied.
+
+- [x] The notifications page has the only control that asks for Notification permission. Loading the app does not ask. Turning alerts off in 7Chat leaves the browser permission as the browser stored it
+- [x] With that control on and permission granted, a hidden tab shows an alert for a mention and for a direct message from someone else. The alert opens that channel or direct message
+- [x] A muted conversation does not alert. Mention rows are still created only when the conversation is not muted. Direct-message alerts read the same mute flag. A profile status of `dnd` stops the alerts. Idle and offline do not
+- [x] Replies, friend requests, group messages, and thread replies stay in the product as they were. A thread reply alerts when it is a mention. A plain thread reply does not raise a browser alert
+- [x] The service worker still caches only the shell. It does not subscribe to push and does not cache message text
+
 ## Later, not in this milestone
 
 - Meilisearch. Message search is Postgres full-text for now
-- Browser push, notification email, and quiet-hour enforcement. The service worker does not subscribe to push
+- Web push (the tab can be closed), notification email, and quiet-hour enforcement. The service worker does not subscribe to push and does not store message text. Alerts while a tab is open and hidden are in the browser alerts section
 - Malware scanning. The scan hook records `not_scanned` only
 - Android device UI and an APK. The JVM bearer client is already in `apps/android`
 - Anti-raid scoring
@@ -198,4 +208,4 @@ Status: the signed-in shell opens one jump list from the keyboard. It reads the 
 
 ## Explicitly still out of scope
 
-An Android device binary and web push. The shell service worker does not deliver push and does not store API responses. TOTP and WebAuthn still return 501. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work. The keyword list is not a classifier, and the report queue is not a case system. Outgoing bot callbacks, a public bot directory, and typed slash-command options are not part of Milestone 6. Log shipping, a managed database, and a live deploy are not part of Milestone 7. Malware scanning is not implemented.
+An Android device binary and web push. The shell service worker does not deliver push, does not store message text, and does not store API responses. Browser alerts while a tab is open are a separate, checked item above. TOTP and WebAuthn still return 501. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work. The keyword list is not a classifier, and the report queue is not a case system. Outgoing bot callbacks, a public bot directory, and typed slash-command options are not part of Milestone 6. Log shipping, a managed database, and a live deploy are not part of Milestone 7. Malware scanning is not implemented.
