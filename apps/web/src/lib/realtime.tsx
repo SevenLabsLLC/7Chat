@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { io, type Socket } from "socket.io-client";
 import { appendMessage, patchMessage, patchPoll, patchReactions, patchThread, tombstoneMessage } from "@/lib/messages";
+import { settleFromCache, usePending } from "@/lib/pending";
 import { useSession } from "@/stores/session";
 import { useLivePresence, useTyping } from "@/stores/presence";
 
@@ -38,32 +39,63 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     const pushTyping = useTyping.getState().push;
     const clearTyping = useTyping.getState().clear;
 
+    let catchup: Promise<void> | null = null;
+    let catchupToken = 0;
+    let connects = 0;
+    const afterCatchup = (work: () => void) => {
+      const current = catchup;
+      if (current) void current.then(work);
+      else work();
+    };
+
     next.on("connect", () => {
       setConnected(true);
+      connects += 1;
       void queryClient.invalidateQueries({ queryKey: ["members"] });
       void queryClient.invalidateQueries({ queryKey: ["friends"] });
+      if (connects > 1) {
+        const token = ++catchupToken;
+        const pending = Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["messages"] }),
+          queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+          queryClient.invalidateQueries({ queryKey: ["community"] }),
+          queryClient.invalidateQueries({ queryKey: ["threads"] }),
+          queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+        ]).then(() => {
+          settleFromCache(queryClient, userId);
+        });
+        catchup = pending;
+        void pending.finally(() => {
+          if (catchupToken === token) catchup = null;
+        });
+      }
     });
     next.on("disconnect", () => setConnected(false));
     next.on("message:create", (payload: { message: MessageView }) => {
-      appendMessage(queryClient, payload.message);
-      void queryClient.invalidateQueries({ queryKey: ["conversations"] });
-      void queryClient.invalidateQueries({ queryKey: ["community"] });
+      afterCatchup(() => {
+        appendMessage(queryClient, payload.message);
+        usePending.getState().settle(payload.message, userId);
+        void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+        void queryClient.invalidateQueries({ queryKey: ["community"] });
+      });
     });
     next.on("message:update", (payload: { message: MessageView }) => {
-      patchMessage(queryClient, payload.message);
+      afterCatchup(() => patchMessage(queryClient, payload.message));
     });
     next.on("message:delete", (payload: { conversationId: string; messageId: string }) => {
-      tombstoneMessage(queryClient, payload.conversationId, payload.messageId);
+      afterCatchup(() => tombstoneMessage(queryClient, payload.conversationId, payload.messageId));
     });
     next.on("reaction:update", (payload: ReactionUpdateEvent) => {
-      patchReactions(queryClient, payload.conversationId, payload.messageId, payload.reactions);
+      afterCatchup(() => patchReactions(queryClient, payload.conversationId, payload.messageId, payload.reactions));
     });
     next.on("poll:update", (payload: PollUpdateEvent) => {
-      patchPoll(queryClient, payload, userId);
+      afterCatchup(() => patchPoll(queryClient, payload, userId));
     });
     next.on("thread:update", (payload: ThreadUpdateEvent) => {
-      patchThread(queryClient, payload, userId);
-      void queryClient.invalidateQueries({ queryKey: ["threads"] });
+      afterCatchup(() => {
+        patchThread(queryClient, payload, userId);
+        void queryClient.invalidateQueries({ queryKey: ["threads"] });
+      });
     });
     next.on("notification:create", () => {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });

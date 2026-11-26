@@ -35,7 +35,7 @@ export function CommunityRail() {
 
   return (
     <nav aria-label="Communities" className="flex h-full w-[4.5rem] flex-col items-center gap-3 bg-surface py-4">
-      <button type="button" aria-label="Home" onClick={() => go("/")} className="text-accent">
+      <button type="button" aria-label="Home" onClick={() => go("/")} className="flex h-11 w-11 items-center justify-center text-accent">
         <Mark className="h-9 w-9" />
       </button>
       <div className="flex w-full flex-1 flex-col items-center gap-2 overflow-y-auto px-2">

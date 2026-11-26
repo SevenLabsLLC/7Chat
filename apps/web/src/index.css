@@ -91,3 +91,96 @@
   margin: 0.25rem 0;
   padding-left: 0.6rem;
 }
+
+.composer-dock {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
+}
+
+.shell-grid {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "main";
+}
+
+.shell-rail,
+.shell-sidebar,
+.shell-handle,
+.shell-members,
+.shell-member-handle {
+  display: none;
+}
+
+.shell-main {
+  display: flex;
+  grid-area: main;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  .shell-grid {
+    grid-template-columns: var(--sidebar-width, 16rem) 0.5rem minmax(0, 1fr);
+    grid-template-areas: "sidebar handle main";
+  }
+
+  .shell-sidebar {
+    display: block;
+    grid-area: sidebar;
+    min-height: 0;
+    overflow: auto;
+    border-right: 1px solid hsl(var(--border));
+  }
+
+  .shell-handle {
+    display: block;
+    grid-area: handle;
+    cursor: col-resize;
+    touch-action: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell-grid {
+    grid-template-columns: 4.5rem var(--sidebar-width, 16rem) 0.5rem minmax(0, 1fr);
+    grid-template-areas: "rail sidebar handle main";
+  }
+
+  .shell-rail {
+    display: flex;
+    grid-area: rail;
+    min-height: 0;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .shell-grid.has-members {
+    grid-template-columns: 4.5rem var(--sidebar-width, 16rem) 0.5rem minmax(0, 1fr) 0.5rem var(--members-width, 16rem);
+    grid-template-areas: "rail sidebar handle main memberhandle members";
+  }
+
+  .shell-grid.has-members .shell-members {
+    display: block;
+    grid-area: members;
+    min-height: 0;
+    overflow: auto;
+    border-left: 1px solid hsl(var(--border));
+  }
+
+  .shell-grid.has-members .shell-member-handle {
+    display: block;
+    grid-area: memberhandle;
+    cursor: col-resize;
+    touch-action: none;
+  }
+}
+
+.shell-handle:hover,
+.shell-handle:focus-visible,
+.shell-member-handle:hover,
+.shell-member-handle:focus-visible {
+  background: hsl(var(--accent) / 0.45);
+}

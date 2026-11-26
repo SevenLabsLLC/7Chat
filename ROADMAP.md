@@ -121,6 +121,19 @@ Status: the items below are implemented and covered by integration tests that we
 - [ ] Slash commands in direct messages, threads, forums, or voice channels
 - [ ] A public bot directory, bot verification, or bot profile image upload
 
+## Web shell
+
+The authenticated shell uses the same routes, session cookie, and API. This pass is the client only. Voice controls, the developer portal, and the moderation screens are unchanged except where a shared shell or composer wraps them. The production shell from Milestone 7 (skip link, offline notice, manifest, and service worker) stays in place.
+
+- [x] The channel list and, from 1280px, the people list can be resized. Widths stay in `localStorage` on this browser.
+- [x] From 768px the channel list sits beside the conversation. From 1024px the community rail is its own column. Below 1280px the people list is a drawer, including the widths where it previously had no open control.
+- [x] Below 768px, communities and channels share a drawer. The composer adds the keyboard overlap from the visual viewport and the safe area. On a narrow screen or a coarse pointer, Enter inserts a line.
+- [x] A text message shows above the composer while the request is in flight. A failed send can be retried. The socket echo and a reconnect refetch remove that row when the saved message is the same payload, so it is not listed twice. A second Enter does not post the same draft twice.
+- [x] Each conversation keeps its composer draft, including selected files, in `sessionStorage` until the send starts. Switching direct messages no longer carries the previous draft into the next conversation. Editing uses a separate field.
+- [x] Profile fields the API already accepts are labeled and previewed in the form. Avatar and banner stay URLs. Profile image upload still returns 501.
+- [x] Files can be attached from the picker, a paste, or a drop, up to four. The server still checks type and size. Nothing here scans a file.
+- [x] Dialogs and the narrow drawers close on Escape, trap focus, and restore it. Deleting a message asks first. The skip link still targets `#main`.
+
 ## Milestone 7 — Production hardening
 
 Status: the items below are implemented and covered by tests that were run, plus a browser pass of sign-in, the theme control, a dialog, the offline banner, and an offline reload of the cached shell. A checked item is what the code does. This milestone does not deploy to a live host. Messages are not end-to-end encrypted. Uploaded files stay `not_scanned`.

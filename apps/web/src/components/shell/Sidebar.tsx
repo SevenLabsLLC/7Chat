@@ -11,7 +11,20 @@ import { errorText } from "@/lib/errors";
 import { useSession } from "@/stores/session";
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `block rounded-md px-3 py-2 text-sm ${isActive ? "bg-surface-2 text-foreground" : "text-muted hover:bg-surface hover:text-foreground"}`;
+  `flex min-h-11 items-center rounded-md px-3 py-2 text-sm ${isActive ? "bg-surface-2 text-foreground" : "text-muted hover:bg-surface hover:text-foreground"}`;
+
+function CommunitiesButton() {
+  const setNavOpen = useSession((state) => state.setNavOpen);
+  return (
+    <button
+      type="button"
+      className="mb-3 hidden min-h-11 w-full items-center rounded-md border px-3 text-left text-sm md:flex lg:hidden"
+      onClick={() => setNavOpen(true)}
+    >
+      Communities
+    </button>
+  );
+}
 
 export function Sidebar() {
   const { communityId, channelId } = useParams();
@@ -37,6 +50,7 @@ function HomeSidebar() {
 
   return (
     <div className="flex h-full flex-col px-3 py-4">
+      <CommunitiesButton />
       <p className="px-2 text-xs font-medium uppercase tracking-[0.16em] text-muted">Home</p>
       <nav className="mt-3 space-y-1" aria-label="Home" onClick={() => setNavOpen(false)}>
         <NavLink to="/" end className={linkClass}>
@@ -136,25 +150,26 @@ function CommunitySidebar({ communityId, channelId }: { communityId: string; cha
 
   return (
     <div className="flex h-full flex-col px-3 py-4">
+      <CommunitiesButton />
       <div className="px-2">
         <p className="truncate text-base font-semibold">{detail.data?.community.name ?? "Community"}</p>
         <div className="mt-2 flex flex-wrap gap-2 text-xs">
-          <button type="button" className="text-accent" onClick={() => navigate(`/c/${communityId}/settings`)}>
+          <button type="button" className="inline-flex min-h-11 items-center text-accent" onClick={() => { setNavOpen(false); navigate(`/c/${communityId}/settings`); }}>
             Settings
           </button>
-          <button type="button" className="text-accent" onClick={() => navigate("/notifications")}>
+          <button type="button" className="inline-flex min-h-11 items-center text-accent" onClick={() => { setNavOpen(false); navigate("/notifications"); }}>
             Notifications
           </button>
-          <button type="button" className="text-accent" onClick={() => navigate(`/search?communityId=${communityId}&scope=community`)}>
+          <button type="button" className="inline-flex min-h-11 items-center text-accent" onClick={() => { setNavOpen(false); navigate(`/search?communityId=${communityId}&scope=community`); }}>
             Search
           </button>
           {permissions.has("ModerateMembers") ? (
-            <button type="button" className="text-accent" onClick={() => navigate(`/c/${communityId}/moderation`)}>
+            <button type="button" className="inline-flex min-h-11 items-center text-accent" onClick={() => { setNavOpen(false); navigate(`/c/${communityId}/moderation`); }}>
               Moderation
             </button>
           ) : null}
           {permissions.has("ViewAuditLog") ? (
-            <button type="button" className="text-accent" onClick={() => navigate(`/c/${communityId}/audit`)}>
+            <button type="button" className="inline-flex min-h-11 items-center text-accent" onClick={() => { setNavOpen(false); navigate(`/c/${communityId}/audit`); }}>
               Audit log
             </button>
           ) : null}
