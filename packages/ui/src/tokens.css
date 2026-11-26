@@ -1,30 +1,158 @@
 /*
-  7Chat color tokens. Dark is the default theme class on <html>.
-  Light values live on :root so both themes exist even before a toggle runs.
+  7Chat design tokens. Dark is the default class on <html>.
+  Light colors also live on :root so a page without a theme class is still painted.
+  Preview subtrees reuse these blocks. Do not add a second palette in components.
 */
+
 :root {
+  --space-unit: 0.25rem;
+
+  --font-sans: Outfit, "Avenir Next", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs: 0.75rem;
+  --leading-xs: 1rem;
+  --text-sm: 0.875rem;
+  --leading-sm: 1.25rem;
+  --text-base: 1rem;
+  --leading-base: 1.5rem;
+  --text-lg: 1.125rem;
+  --leading-lg: 1.75rem;
+  --text-xl: 1.25rem;
+  --leading-xl: 1.75rem;
+  --text-2xl: 1.5rem;
+  --leading-2xl: 2rem;
+  --text-3xl: 1.875rem;
+  --leading-3xl: 2.25rem;
+  --text-4xl: 2.25rem;
+  --leading-4xl: 2.5rem;
+  --text-5xl: 3rem;
+  --leading-5xl: 1;
+
+  --radius: 0.65rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 1px 2px hsl(220 20% 8% / 0.14);
+  --shadow-md: 0 6px 16px hsl(220 20% 8% / 0.14);
+  --shadow-lg: 0 12px 28px hsl(220 20% 8% / 0.18);
+  --shadow-xl: 0 20px 40px hsl(220 20% 8% / 0.22);
+
+  --motion-duration: 200ms;
+  --motion-duration-fast: 150ms;
+  --motion-duration-slow: 250ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --focus-width: 2px;
+  --status-online: 146 42% 38%;
+  --status-idle: 38 70% 36%;
+}
+
+:root,
+.theme-light,
+.theme-preview.theme-light {
+  color-scheme: light;
   --background: 40 33% 95%;
   --foreground: 36 12% 10%;
   --surface: 40 43% 98%;
   --surface-2: 38 24% 90%;
-  --border: 36 18% 82%;
+  --surface-3: 38 18% 86%;
+  --border: 36 14% 49%;
   --muted: 32 6% 35%;
-  --accent: 28 52% 40%;
+  --accent: 28 52% 34%;
   --accent-foreground: 36 40% 98%;
   --danger: 5 52% 42%;
-  --ring: 28 52% 40%;
-  --radius: 0.65rem;
+  --danger-foreground: 0 0% 100%;
+  --ring: 28 52% 34%;
 }
 
-.dark {
+.dark,
+.theme-preview.theme-dark {
+  color-scheme: dark;
   --background: 220 16% 8%;
   --foreground: 40 33% 93%;
   --surface: 220 18% 12%;
   --surface-2: 220 16% 17%;
-  --border: 218 14% 24%;
+  --surface-3: 220 14% 22%;
+  --border: 218 12% 48%;
   --muted: 220 10% 70%;
   --accent: 33 62% 62%;
   --accent-foreground: 30 30% 10%;
-  --danger: 6 62% 64%;
+  --danger: 6 62% 68%;
+  --danger-foreground: 0 0% 0%;
   --ring: 33 62% 62%;
+}
+
+.theme-amoled,
+.theme-preview.theme-amoled {
+  color-scheme: dark;
+  --background: 0 0% 0%;
+  --foreground: 40 18% 96%;
+  --surface: 0 0% 0%;
+  --surface-2: 220 8% 8%;
+  --surface-3: 220 6% 12%;
+  --border: 220 6% 42%;
+  --muted: 220 6% 78%;
+  --accent: 33 70% 64%;
+  --accent-foreground: 30 30% 8%;
+  --danger: 6 78% 66%;
+  --danger-foreground: 0 0% 0%;
+  --ring: 33 70% 64%;
+  --shadow-sm: 0 0 0 1px hsl(var(--border) / 0.85);
+  --shadow-md: 0 0 0 1px hsl(var(--border));
+  --shadow-lg: 0 0 0 1px hsl(var(--border));
+  --shadow-xl: 0 0 0 1px hsl(var(--border));
+}
+
+.theme-neon,
+.theme-preview.theme-neon {
+  color-scheme: dark;
+  --background: 196 28% 6%;
+  --foreground: 170 24% 94%;
+  --surface: 194 24% 9%;
+  --surface-2: 192 18% 14%;
+  --surface-3: 192 16% 18%;
+  --border: 186 14% 42%;
+  --muted: 176 12% 74%;
+  --accent: 168 64% 48%;
+  --accent-foreground: 180 40% 8%;
+  --danger: 350 72% 68%;
+  --danger-foreground: 0 0% 0%;
+  --ring: 168 64% 48%;
+  --shadow-sm: 0 1px 2px hsl(var(--accent) / 0.16);
+  --shadow-md: 0 8px 20px hsl(var(--accent) / 0.08);
+  --shadow-lg: 0 14px 32px hsl(var(--accent) / 0.1);
+  --shadow-xl: 0 18px 40px hsl(var(--accent) / 0.12);
+}
+
+.theme-contrast,
+.theme-preview.theme-contrast {
+  color-scheme: dark;
+  --background: 0 0% 0%;
+  --foreground: 0 0% 100%;
+  --surface: 0 0% 0%;
+  --surface-2: 0 0% 14%;
+  --surface-3: 0 0% 18%;
+  --border: 0 0% 100%;
+  --muted: 0 0% 88%;
+  --accent: 48 100% 50%;
+  --accent-foreground: 0 0% 0%;
+  --danger: 0 100% 70%;
+  --danger-foreground: 0 0% 0%;
+  --ring: 48 100% 50%;
+  --focus-width: 3px;
+  --shadow-sm: 0 0 0 1px hsl(var(--border));
+  --shadow-md: 0 0 0 2px hsl(var(--border));
+  --shadow-lg: 0 0 0 2px hsl(var(--border));
+  --shadow-xl: 0 0 0 3px hsl(var(--border));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration: 0.01ms;
+    --motion-duration-fast: 0.01ms;
+    --motion-duration-slow: 0.01ms;
+  }
 }

@@ -12,3 +12,25 @@ export const brand = {
 } as const;
 
 export { escapeHtml, renderMarkdown } from "./markdown";
+export {
+  ACCENT_STORAGE_KEY,
+  DOCUMENT_THEME_CLASSES,
+  THEME_PREFERENCES,
+  THEME_STORAGE_KEY,
+  accentWasAdjusted,
+  channelsToHex,
+  contrastRatio,
+  documentThemeClass,
+  parseAccentHex,
+  parseThemePreference,
+  previewThemeClass,
+  resolveTheme,
+  statusColors,
+  themePalettes,
+  themeSurfaces,
+  tuneAccent,
+  type ResolvedTheme,
+  type ThemePalette,
+  type ThemePreference,
+  type TunedAccent,
+} from "./theme";

@@ -19,6 +19,7 @@ describe("shell service worker source", () => {
       "/favicon.svg",
       "/icon-192.png",
       "/icon-512.png",
+      "/theme-boot.js",
       "/assets/app-abc.js",
     ]);
   });

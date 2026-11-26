@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Appearance
+
+- Dark, light, AMOLED, neon, and high contrast themes, plus the system color scheme. The choice is saved in this browser. The dialog shows a preview before Apply.
+- A custom accent for buttons, links, and focus. It is shifted when contrast would fail. Profile accent color is unchanged.
+- Shared tokens for color, spacing, type, radius, shadow, and motion. Focus rings use the ring token. Reduced motion collapses transition duration. This is not deployed.
+
 ## Unreleased — Profile and community images
 
 - Signed-in users can upload and remove an avatar and a banner. Community icon and banner upload and removal require `ManageCommunity`.

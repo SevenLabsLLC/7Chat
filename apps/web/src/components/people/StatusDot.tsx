@@ -1,8 +1,8 @@
 import type { PresenceStatus } from "@7chat/types";
 
 const color: Record<PresenceStatus, string> = {
-  online: "bg-[hsl(146_42%_42%)]",
-  idle: "bg-[hsl(38_72%_48%)]",
+  online: "bg-status-online",
+  idle: "bg-status-idle",
   dnd: "bg-danger",
   offline: "bg-muted",
 };

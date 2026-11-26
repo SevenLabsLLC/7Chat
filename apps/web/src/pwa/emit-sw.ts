@@ -1,6 +1,6 @@
 import { cacheDecision } from "./cache-policy";
 
-const STATIC_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/icon-512.png"];
+const STATIC_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/icon-512.png", "/theme-boot.js"];
 
 export function shellServiceWorkerSource(cacheName: string): string {
   return `const CACHE = ${JSON.stringify(cacheName)};
