@@ -14,6 +14,7 @@ import type { Readable } from "node:stream";
 import { AccessService } from "../access/access.service";
 import { API_ENV } from "../env";
 import { PrismaService } from "../prisma/prisma.service";
+import { throwIfRedisRateLimitUnavailable } from "../redis/rate-limit";
 import { RedisService } from "../redis/redis.service";
 import { detectAttachmentType, isInlineType, sanitizeFilename } from "./file-types";
 import { NotScannedAttachmentScanner } from "./scanner";
@@ -47,6 +48,7 @@ export class AttachmentsService {
       this.env.UPLOAD_RATE_LIMIT_MAX,
       this.env.UPLOAD_RATE_LIMIT_WINDOW_SECONDS,
     );
+    throwIfRedisRateLimitUnavailable(limit);
     if (!limit.allowed) {
       throw new HttpException(
         { message: "You are uploading too quickly", error: "Too Many Requests" },

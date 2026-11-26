@@ -177,10 +177,10 @@ function WorkspaceBody() {
 
   return (
     <AppShell rail={<CommunityRail />} sidebar={<Sidebar />} members={members}>
-      <main id="conversation" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <ActiveCallBar />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{main}</div>
-      </main>
+      </div>
     </AppShell>
   );
 }

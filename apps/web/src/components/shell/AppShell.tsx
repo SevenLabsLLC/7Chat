@@ -36,8 +36,6 @@ export function AppShell({
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() => readPane(SIDEBAR_KEY, PANE_MIN, PANE_MAX, PANE_DEFAULT));
   const [membersWidth, setMembersWidth] = useState(() => readPane(MEMBERS_KEY, PANE_MIN, PANE_MAX, PANE_DEFAULT));
-  const navRef = useLayer<HTMLDivElement>(navOpen, () => setNavOpen(false));
-  const membersRef = useLayer<HTMLDivElement>(Boolean(members) && membersOpen, () => setMembersOpen(false));
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -78,12 +76,6 @@ export function AppShell({
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
-      <a
-        href="#conversation"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
-      >
-        Skip to conversation
-      </a>
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-3 md:hidden">
         <Button
           type="button"
@@ -120,7 +112,7 @@ export function AppShell({
       </header>
 
       {user && !user.emailVerified ? (
-        <div className="flex flex-wrap items-center justify-center gap-3 border-b bg-surface px-4 py-2 text-center text-xs">
+        <div role="status" className="flex flex-wrap items-center justify-center gap-3 border-b bg-surface px-4 py-2 text-center text-xs">
           <p>This account's email is not verified.</p>
           <button
             type="button"
@@ -152,13 +144,8 @@ export function AppShell({
       >
         <div className="shell-rail min-h-0">{rail}</div>
         <div className="shell-sidebar">{sidebar}</div>
-        <PaneHandle
-          className="shell-handle"
-          label="Resize channel list"
-          value={sidebarWidth}
-          onChange={setSidebar}
-        />
-        <div className="shell-main">
+        <PaneHandle className="shell-handle" label="Resize channel list" value={sidebarWidth} onChange={setSidebar} />
+        <main id="main" tabIndex={-1} className="shell-main">
           {members ? (
             <div className="hidden justify-end border-b px-2 py-1 md:flex xl:hidden">
               <Button type="button" variant="ghost" size="sm" aria-expanded={membersOpen} onClick={() => setMembersOpen(true)}>
@@ -168,71 +155,77 @@ export function AppShell({
             </div>
           ) : null}
           {children}
-        </div>
+        </main>
         {members ? (
-          <PaneHandle
-            className="shell-member-handle"
-            label="Resize people list"
-            value={membersWidth}
-            invert
-            onChange={setMembers}
-          />
+          <PaneHandle className="shell-member-handle" label="Resize people list" value={membersWidth} invert onChange={setMembers} />
         ) : null}
         {members ? <div className="shell-members">{members}</div> : null}
       </div>
 
       {navOpen ? (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button type="button" className="absolute inset-0 bg-black/50" aria-label="Close navigation" onClick={() => setNavOpen(false)} />
-          <div
-            ref={navRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigation"
-            tabIndex={-1}
-            className="relative flex h-full w-[min(100%,22rem)] bg-background shadow-xl outline-none md:w-[4.5rem]"
-          >
-            <div className="flex h-full min-h-0 w-[4.5rem] shrink-0 flex-col">
-              <div className="min-h-0 flex-1">{rail}</div>
-              <Button type="button" variant="ghost" size="sm" className="m-2 hidden md:inline-flex" onClick={() => setNavOpen(false)}>
-                Close
-              </Button>
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col border-l md:hidden">
-              <div className="flex items-center justify-between gap-2 p-2">
-                <p className="px-2 text-sm font-medium">Menu</p>
-                <div className="flex items-center gap-1">
-                  <Button type="button" variant="ghost" size="icon" className="h-11 w-11" aria-label="Close menu" onClick={() => setNavOpen(false)}>
-                    <X className="h-5 w-5" />
-                  </Button>
-                </div>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
-            </div>
+        <NavDrawer onClose={() => setNavOpen(false)}>
+          <div className="flex h-full min-h-0 w-[4.5rem] shrink-0 flex-col">
+            <div className="min-h-0 flex-1">{rail}</div>
+            <Button type="button" variant="ghost" size="sm" className="m-2 hidden md:inline-flex" onClick={() => setNavOpen(false)}>
+              Close
+            </Button>
           </div>
-        </div>
-      ) : null}
-
-      {members && membersOpen ? (
-        <div className="fixed inset-0 z-40 xl:hidden">
-          <button type="button" className="absolute inset-0 bg-black/50" aria-label="Close people" onClick={() => setMembersOpen(false)} />
-          <div
-            ref={membersRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="People"
-            tabIndex={-1}
-            className="absolute inset-y-0 right-0 w-[min(100%,18rem)] overflow-y-auto border-l bg-background shadow-xl outline-none"
-          >
-            <div className="flex justify-end p-2">
-              <Button type="button" variant="ghost" size="icon" className="h-11 w-11" aria-label="Close people" onClick={() => setMembersOpen(false)}>
+          <div className="flex min-w-0 flex-1 flex-col border-l md:hidden">
+            <div className="flex items-center justify-between gap-2 p-2">
+              <p className="px-2 text-sm font-medium">Menu</p>
+              <Button type="button" variant="ghost" size="icon" className="h-11 w-11" aria-label="Close menu" onClick={() => setNavOpen(false)}>
                 <X className="h-5 w-5" />
               </Button>
             </div>
-            {members}
+            <div className="min-h-0 flex-1 overflow-y-auto">{sidebar}</div>
           </div>
-        </div>
+        </NavDrawer>
       ) : null}
+
+      {members && membersOpen ? <PeopleDrawer onClose={() => setMembersOpen(false)}>{members}</PeopleDrawer> : null}
+    </div>
+  );
+}
+
+function NavDrawer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const panelRef = useLayer<HTMLDivElement>(true, onClose);
+  return (
+    <div className="fixed inset-0 z-40 lg:hidden">
+      <button type="button" className="absolute inset-0 bg-black/50" aria-label="Close navigation" onClick={onClose} />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+        tabIndex={-1}
+        className="relative flex h-full w-[min(100%,22rem)] bg-background shadow-xl outline-none md:w-[4.5rem]"
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function PeopleDrawer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const panelRef = useLayer<HTMLDivElement>(true, onClose);
+  return (
+    <div className="fixed inset-0 z-40 xl:hidden">
+      <button type="button" className="absolute inset-0 bg-black/50" aria-label="Close people" onClick={onClose} />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="People"
+        tabIndex={-1}
+        className="absolute inset-y-0 right-0 w-[min(100%,18rem)] overflow-y-auto border-l bg-background shadow-xl outline-none"
+      >
+        <div className="flex justify-end p-2">
+          <Button type="button" variant="ghost" size="icon" className="h-11 w-11" aria-label="Close people" onClick={onClose}>
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+        {children}
+      </div>
     </div>
   );
 }

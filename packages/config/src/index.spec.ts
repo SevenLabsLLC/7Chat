@@ -14,6 +14,7 @@ describe("parseApiEnv", () => {
     expect(env.VOICE_TOKEN_RATE_LIMIT_MAX).toBe(30);
     expect(env.WEBHOOK_RATE_LIMIT_MAX).toBe(30);
     expect(env.WEBHOOK_RATE_LIMIT_WINDOW_SECONDS).toBe(60);
+    expect(env.RATE_LIMIT_REQUIRE_REDIS).toBe(false);
     expect(env.PUBLIC_APP_URL).toBe("http://localhost:5173");
     expect(env.STAFF_EMAILS).toBe("");
     expect(env.SMTP_URL).toBeUndefined();
@@ -30,9 +31,11 @@ describe("parseApiEnv", () => {
       TRUST_PROXY: "true",
       COOKIE_SECURE: "false",
       ENABLE_SWAGGER: "false",
+      RATE_LIMIT_REQUIRE_REDIS: "true",
     });
     expect(env.API_PORT).toBe(4000);
     expect(env.TRUST_PROXY).toBe(true);
+    expect(env.RATE_LIMIT_REQUIRE_REDIS).toBe(true);
     expect(resolveCookieSecure(env)).toBe(false);
     expect(resolveSwaggerEnabled(env)).toBe(false);
   });
