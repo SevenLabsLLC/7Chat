@@ -12,6 +12,7 @@ import { NotificationsPanel } from "@/components/panels/NotificationsPanel";
 import { ProfilePanel } from "@/components/panels/ProfilePanel";
 import { SearchPanel } from "@/components/panels/SearchPanel";
 import { SettingsPanel } from "@/components/panels/SettingsPanel";
+import { DevelopersPanel } from "@/components/developers/DeveloperPanels";
 import { AuditPanel, ModerationPanel } from "@/components/moderation/ModerationPanels";
 import { StatusDot, statusLabel } from "@/components/people/StatusDot";
 import { CommunityRail } from "@/components/shell/CommunityRail";
@@ -103,6 +104,8 @@ function WorkspaceBody() {
     main = <BookmarksPanel />;
   } else if (windowPath("/profile")) {
     main = <ProfilePanel />;
+  } else if (windowPath("/developers")) {
+    main = <DevelopersPanel />;
   } else if (communityId && windowPath(`/c/${communityId}/settings`)) {
     main = <SettingsPanel communityId={communityId} />;
   } else if (communityId && windowPath(`/c/${communityId}/moderation`)) {
@@ -149,6 +152,7 @@ function WorkspaceBody() {
         title={channel.name}
         subtitle={channel.topic || (channel.restricted ? "Private channel" : detail.data?.community.name)}
         initialThreadId={thread}
+        commandsCommunityId={communityId}
       />
     );
   } else if (communityId && channelId && detail.data && !channel) {

@@ -4,6 +4,7 @@ import { AdminModule } from "./admin/admin.module";
 import { AttachmentsModule } from "./attachments/attachments.module";
 import { AuthModule } from "./auth/auth.module";
 import { BookmarksModule } from "./bookmarks/bookmarks.module";
+import { BotsModule } from "./bots/bots.module";
 import { CommunitiesModule } from "./communities/communities.module";
 import { API_ENV } from "./env";
 import { ForumsModule } from "./forums/forums.module";
@@ -61,6 +62,7 @@ export class AppModule {
         ForumsModule,
         PollsModule,
         BookmarksModule,
+        BotsModule,
         VoiceModule,
       ],
     };

@@ -2,6 +2,7 @@ import type { PermissionName } from "@7chat/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { CommunityBotsSection, CommunityWebhooksSection } from "@/components/developers/DeveloperPanels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -80,6 +81,10 @@ export function SettingsPanel({ communityId }: { communityId: string }) {
           <p className="mt-2 text-sm text-muted">You cannot create invite links.</p>
         )}
       </section>
+      {permissions.has("ManageCommunity") ? <CommunityBotsSection communityId={communityId} /> : null}
+      {permissions.has("ManageChannels") ? (
+        <CommunityWebhooksSection communityId={communityId} channels={detail.data.channels} />
+      ) : null}
       <LeaveOrDelete communityId={communityId} canDelete={user?.id === detail.data.community.ownerId} />
     </div>
   );

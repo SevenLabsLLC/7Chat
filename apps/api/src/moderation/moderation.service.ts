@@ -441,6 +441,11 @@ export class ModerationService {
     throw new ForbiddenException("You are banned from this community");
   }
 
+  /** Keyword list only. Incoming webhooks use this so a post is not the creator's slow-mode or timeout bucket. */
+  async assertContent(actorId: string, communityId: string, channelId: string | null, content: string): Promise<void> {
+    await this.assertKeywords(actorId, communityId, channelId, content);
+  }
+
   async assertCanSend(userId: string, access: ConversationAccess, content: string): Promise<void> {
     if (!access.communityId) return;
     await this.assertNotTimedOut(userId, access.communityId);

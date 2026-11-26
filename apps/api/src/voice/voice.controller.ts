@@ -3,6 +3,7 @@ import { ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { PublicUser } from "@7chat/types";
 import { channelIdParamSchema, idParamSchema, voiceStateSchema, type VoiceStateInput } from "@7chat/validation";
 import { AuthGuard } from "../auth/auth.guard";
+import { UserOnlyGuard } from "../auth/user-only.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { VoiceTokenRateLimitGuard } from "./voice-rate-limit.guard";
@@ -10,7 +11,7 @@ import { VoiceService } from "./voice.service";
 
 @ApiTags("voice")
 @ApiCookieAuth()
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, UserOnlyGuard)
 @Controller("channels")
 export class ChannelVoiceController {
   constructor(private readonly voice: VoiceService) {}
@@ -65,7 +66,7 @@ export class ChannelVoiceController {
 
 @ApiTags("voice")
 @ApiCookieAuth()
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, UserOnlyGuard)
 @Controller("conversations")
 export class CallController {
   constructor(private readonly voice: VoiceService) {}
@@ -108,7 +109,7 @@ export class CallController {
 
 @ApiTags("voice")
 @ApiCookieAuth()
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, UserOnlyGuard)
 @Controller("communities")
 export class CommunityVoiceController {
   constructor(private readonly voice: VoiceService) {}

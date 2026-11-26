@@ -5,9 +5,11 @@ import { AuthRateLimitGuard } from "./auth-rate-limit.guard";
 import { AuthController } from "./auth.controller";
 import { AuthGuard } from "./auth.guard";
 import { AuthService } from "./auth.service";
+import { BotCredentialService } from "./bot-credential.service";
 import { PasswordService } from "./password.service";
 import { PermissionsGuard } from "./permissions.guard";
 import { SessionService } from "./session.service";
+import { UserOnlyGuard } from "./user-only.guard";
 
 @Module({
   imports: [MailModule],
@@ -20,7 +22,16 @@ import { SessionService } from "./session.service";
     AuthGuard,
     AuthRateLimitGuard,
     PermissionsGuard,
+    BotCredentialService,
+    UserOnlyGuard,
   ],
-  exports: [AuthGuard, PermissionsGuard, SessionService],
+  exports: [
+    AuthGuard,
+    PermissionsGuard,
+    SessionService,
+    PasswordService,
+    BotCredentialService,
+    UserOnlyGuard,
+  ],
 })
 export class AuthModule {}

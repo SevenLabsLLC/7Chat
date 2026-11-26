@@ -2,6 +2,14 @@ import type {
   AdminCommunityRow,
   AdminUserRow,
   AppealView,
+  BotDetail,
+  BotInstallView,
+  BotSummary,
+  CommandInteractionView,
+  CreatedBotToken,
+  CreatedIncomingWebhook,
+  IncomingWebhookView,
+  SlashCommandView,
   ApiErrorBody,
   AuditEventView,
   AuthSession,
@@ -38,12 +46,18 @@ import type {
   AssignRolesInput,
   AppealBodyInput,
   BanMemberInput,
+  CreateBotInput,
+  CreateBotTokenInput,
   CreateChannelInput,
+  CreateCommandInput,
   CreateCommunityInput,
+  CreateWebhookInput,
   CreateConversationInput,
   CreateForumPostInput,
   CreateForumReplyInput,
   CreateInviteInput,
+  InstallBotInput,
+  InvokeCommandInput,
   CreateMessageInput,
   CreatePollInput,
   CreateReportInput,
@@ -60,12 +74,15 @@ import type {
   SlowModeInput,
   TimeoutMemberInput,
   UnbanMemberInput,
+  RespondInteractionInput,
+  UpdateBotInput,
   UpdateChannelInput,
   UpdateCommunityInput,
   UpdateProfileInput,
   UpdateRoleInput,
   VoiceStateInput,
   WarnMemberInput,
+  WebhookMessageInput,
 } from "@7chat/validation";
 
 export interface SevenChatClientOptions {
@@ -74,6 +91,8 @@ export interface SevenChatClientOptions {
   fetchImpl?: typeof fetch;
   /** Native clients pass a bearer token. Web leaves this unset and relies on the session cookie. */
   getSessionToken?: () => string | null | undefined;
+  /** Bot clients send `Authorization: Bot`. When this returns a token it is used instead of the session bearer. */
+  getBotToken?: () => string | null | undefined;
 }
 
 export class ApiError extends Error {
@@ -642,6 +661,106 @@ export class SevenChatClient {
     return this.request(`/api/v1/conversations/${conversationId}/call/leave`, { method: "POST" });
   }
 
+  bots(): Promise<{ bots: BotSummary[] }> {
+    return this.request("/api/v1/developers/bots");
+  }
+
+  createBot(input: CreateBotInput): Promise<BotSummary> {
+    return this.request("/api/v1/developers/bots", { method: "POST", body: JSON.stringify(input) });
+  }
+
+  bot(botId: string): Promise<BotDetail> {
+    return this.request(`/api/v1/developers/bots/${botId}`);
+  }
+
+  updateBot(botId: string, input: UpdateBotInput): Promise<BotSummary> {
+    return this.request(`/api/v1/developers/bots/${botId}`, { method: "PATCH", body: JSON.stringify(input) });
+  }
+
+  deleteBot(botId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/developers/bots/${botId}`, { method: "DELETE" });
+  }
+
+  createBotToken(botId: string, input: CreateBotTokenInput = {}): Promise<CreatedBotToken> {
+    return this.request(`/api/v1/developers/bots/${botId}/tokens`, { method: "POST", body: JSON.stringify(input) });
+  }
+
+  revokeBotToken(botId: string, tokenId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/developers/bots/${botId}/tokens/${tokenId}`, { method: "DELETE" });
+  }
+
+  botCommands(botId: string): Promise<{ commands: SlashCommandView[] }> {
+    return this.request(`/api/v1/developers/bots/${botId}/commands`);
+  }
+
+  createCommand(botId: string, input: CreateCommandInput): Promise<SlashCommandView> {
+    return this.request(`/api/v1/developers/bots/${botId}/commands`, { method: "POST", body: JSON.stringify(input) });
+  }
+
+  deleteCommand(botId: string, commandId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/developers/bots/${botId}/commands/${commandId}`, { method: "DELETE" });
+  }
+
+  communityBots(communityId: string): Promise<{ bots: BotInstallView[] }> {
+    return this.request(`/api/v1/communities/${communityId}/bots`);
+  }
+
+  installBot(communityId: string, input: InstallBotInput): Promise<BotInstallView> {
+    return this.request(`/api/v1/communities/${communityId}/bots`, { method: "POST", body: JSON.stringify(input) });
+  }
+
+  removeBot(communityId: string, botId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/bots/${botId}`, { method: "DELETE" });
+  }
+
+  communityCommands(communityId: string): Promise<{ commands: SlashCommandView[] }> {
+    return this.request(`/api/v1/communities/${communityId}/commands`);
+  }
+
+  invokeCommand(conversationId: string, input: InvokeCommandInput): Promise<CommandInteractionView> {
+    return this.request(`/api/v1/conversations/${conversationId}/commands`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  myBotCommands(): Promise<{ commands: SlashCommandView[] }> {
+    return this.request("/api/v1/bots/@me/commands");
+  }
+
+  botInteractions(): Promise<{ interactions: CommandInteractionView[] }> {
+    return this.request("/api/v1/bots/@me/interactions");
+  }
+
+  respondInteraction(interactionId: string, input: RespondInteractionInput): Promise<{ message: MessageView }> {
+    return this.request(`/api/v1/bots/@me/interactions/${interactionId}`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  webhooks(communityId: string): Promise<{ webhooks: IncomingWebhookView[] }> {
+    return this.request(`/api/v1/communities/${communityId}/webhooks`);
+  }
+
+  createWebhook(communityId: string, channelId: string, input: CreateWebhookInput): Promise<CreatedIncomingWebhook> {
+    return this.request(`/api/v1/communities/${communityId}/channels/${channelId}/webhooks`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  revokeWebhook(communityId: string, webhookId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/webhooks/${webhookId}`, { method: "DELETE" });
+  }
+
+  executeWebhook(webhookId: string, token: string, input: WebhookMessageInput): Promise<MessageView> {
+    return this.request(`/api/v1/webhooks/${webhookId}/${encodeURIComponent(token)}`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
   private resolve(path: string): string {
     const base = this.options.baseUrl?.replace(/\/$/, "") ?? "";
     if (!base) return path;
@@ -653,8 +772,10 @@ export class SevenChatClient {
     if (init.body && !(init.body instanceof FormData) && !headers.has("content-type")) {
       headers.set("content-type", "application/json");
     }
-    const token = this.options.getSessionToken?.();
-    if (token) headers.set("authorization", `Bearer ${token}`);
+    const botToken = this.options.getBotToken?.();
+    const sessionToken = this.options.getSessionToken?.();
+    if (botToken) headers.set("authorization", `Bot ${botToken}`);
+    else if (sessionToken) headers.set("authorization", `Bearer ${sessionToken}`);
 
     const response = await (this.options.fetchImpl ?? fetch)(this.resolve(path), {
       ...init,

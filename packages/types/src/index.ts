@@ -29,6 +29,8 @@ export interface PublicUser {
   accentColor: string;
   avatarUrl: string | null;
   bannerUrl: string | null;
+  /** True for a bot account. Bot accounts do not sign in with a password. */
+  bot: boolean;
 }
 
 /** Another person's profile. status is the live presence value, not the saved preference. */
@@ -44,6 +46,7 @@ export interface PublicProfile {
   accentColor: string;
   avatarUrl: string | null;
   bannerUrl: string | null;
+  bot: boolean;
 }
 
 /** Web clients keep the session in an httpOnly cookie and may ignore sessionToken. Native clients store sessionToken. */
@@ -271,6 +274,8 @@ export interface MessageView {
   bookmarked: boolean;
   createdAt: string;
   editedAt: string | null;
+  /** Set when an incoming webhook posted the message. The author profile is the creator; displayName is the webhook label. */
+  webhook: { id: string | null; name: string } | null;
 }
 
 export interface MessagePage {
@@ -511,4 +516,76 @@ export interface ReportView {
   status: "open" | "reviewed";
   createdAt: string;
   reviewedAt: string | null;
+}
+
+export interface BotSummary {
+  id: string;
+  userId: string;
+  username: string;
+  displayName: string;
+  description: string;
+  createdAt: string;
+}
+
+export interface BotDetail extends BotSummary {
+  tokens: BotTokenSummary[];
+  commands: SlashCommandView[];
+}
+
+export interface BotTokenSummary {
+  id: string;
+  label: string;
+  createdAt: string;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+}
+
+/** The raw token is returned once, from the create route. */
+export interface CreatedBotToken extends BotTokenSummary {
+  token: string;
+}
+
+export interface SlashCommandView {
+  id: string;
+  botId: string;
+  name: string;
+  description: string;
+  botUsername?: string;
+  botName?: string;
+}
+
+export interface BotInstallView {
+  botId: string;
+  username: string;
+  displayName: string;
+  description: string;
+  installedAt: string;
+}
+
+export interface IncomingWebhookView {
+  id: string;
+  communityId: string;
+  channelId: string;
+  name: string;
+  createdAt: string;
+}
+
+/** The raw token and execute path are returned once, from the create route. */
+export interface CreatedIncomingWebhook extends IncomingWebhookView {
+  token: string;
+  executePath: string;
+}
+
+export interface CommandInteractionView {
+  id: string;
+  commandId: string;
+  commandName: string;
+  botId: string;
+  communityId: string;
+  channelId: string;
+  conversationId: string;
+  invokerId: string;
+  invokerUsername: string;
+  argument: string;
+  createdAt: string;
 }

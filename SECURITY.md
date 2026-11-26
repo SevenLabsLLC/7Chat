@@ -33,6 +33,10 @@ Threat model: protect account passwords and session secrets, and authorize every
 - The Android token file helper sets owner read and write only. That is not encrypted device storage. There is no APK in this tree.
 - Helmet is enabled. Content-Security-Policy is off so the Swagger UI can load. That is a gap, not a finished browser policy.
 - Production error responses do not include stack traces.
+- Bot tokens are 32 random bytes. Postgres stores SHA-256 only. `Authorization: Bot` resolves that hash and does not fall through to a session cookie. Revoked tokens fail. The raw token is returned once at creation. Logout does not revoke bot tokens. Bot accounts cannot sign in with a password, and a password reset for a bot address does not send mail.
+- A bot token is a member of communities where someone with `ManageCommunity` installed it. Reads and sends use the same permission checks as other members. Bot tokens receive `403` on account, friend, moderation, voice, admin, developer-management, and community-management routes. A bot cannot join a community by itself, and it cannot open a direct message.
+- Incoming webhook secrets are 32 random bytes, stored as SHA-256. The execute route has no session. An unknown id, a wrong token, and a revoked webhook all return `404`. Posts are rate limited per webhook id. A community keyword rejects the body. The limit is not a global cap across webhook ids.
+- Slash command invocations are stored for the installed bot. The API does not POST them to a URL. A bot token reads and answers its own pending rows. A user session cannot read them.
 - Voice and call tokens are minted only after the session is loaded and the server allows the room. A voice channel requires `ViewChannel`. A direct or group call requires membership, and a block refuses a direct call. The LiveKit API secret is read from the API environment and is not returned in the token response. Token requests are rate limited per user. The local pair `devkey` / `local-dev-livekit-secret-change-me` in `.env.example` and `infrastructure/livekit/livekit.yaml` is a development default, not a production secret.
 - `.env` is gitignored. `.env.example` has local defaults only. The Compose password `7chat` is a development default. Media sent through LiveKit is not end-to-end encrypted.
 
@@ -47,6 +51,7 @@ Threat model: protect account passwords and session secrets, and authorize every
 - Profile image upload. Avatar and banner fields are URLs the client sends. `POST /api/v1/users/me/media` returns 501. Message attachments are stored separately and are not a scan of those URLs.
 - Malware scanning, browser push, notification email, and quiet-hour enforcement.
 - A separate realtime process, TURN, machine-learning moderation, a trust-and-safety case system, and anti-raid scoring.
+- Outgoing bot callbacks, a public bot directory, and typed slash-command arguments. Incoming webhooks do not use the author's slow mode or community timeout. Webhook posts are limited per webhook id, not per caller address.
 - Redis rate limits fail open to an in-process counter. A production deployment that needs a hard global limit should treat Redis as required and change this fallback.
 
 ## Reporting

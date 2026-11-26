@@ -199,6 +199,7 @@ export class FriendsService {
   private async requirePeer(userId: string, username: string) {
     const peer = await this.prisma.user.findUnique({ where: { username } });
     if (!peer) throw new NotFoundException("User not found");
+    if (peer.bot) throw new BadRequestException("Bot accounts cannot be friends");
     if (peer.id === userId) throw new BadRequestException("That username is you");
     return peer;
   }

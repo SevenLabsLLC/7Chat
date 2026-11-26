@@ -26,6 +26,7 @@ import {
 } from "@7chat/validation";
 import { z } from "zod";
 import { AuthGuard } from "../auth/auth.guard";
+import { UserOnlyGuard } from "../auth/user-only.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { CommunitiesService } from "./communities.service";
@@ -57,6 +58,7 @@ export class CommunitiesController {
   }
 
   @Post()
+  @UseGuards(UserOnlyGuard)
   @ApiOperation({ summary: "Create a community. The caller becomes the owner." })
   create(
     @CurrentUser() user: PublicUser,
@@ -72,6 +74,7 @@ export class CommunitiesController {
   }
 
   @Patch(":id")
+  @UseGuards(UserOnlyGuard)
   @ApiOperation({ summary: "Update community profile fields" })
   update(
     @CurrentUser() user: PublicUser,
@@ -82,18 +85,21 @@ export class CommunitiesController {
   }
 
   @Delete(":id")
+  @UseGuards(UserOnlyGuard)
   @ApiOperation({ summary: "Delete a community. Owner only." })
   remove(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
     return this.communities.remove(user.id, params.id);
   }
 
   @Post(":id/join")
+  @UseGuards(UserOnlyGuard)
   @ApiOperation({ summary: "Join a public community" })
   join(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
     return this.communities.joinPublic(user.id, params.id);
   }
 
   @Post(":id/leave")
+  @UseGuards(UserOnlyGuard)
   @ApiOperation({ summary: "Leave a community. The owner cannot leave." })
   leave(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
     return this.communities.leave(user.id, params.id);
@@ -106,6 +112,7 @@ export class CommunitiesController {
   }
 
   @Put(":id/members/:userId/roles")
+  @UseGuards(UserOnlyGuard)
   @ApiOperation({ summary: "Replace a member's custom roles" })
   assign(
     @CurrentUser() user: PublicUser,
@@ -116,6 +123,7 @@ export class CommunitiesController {
   }
 
   @Post(":id/categories")
+  @UseGuards(UserOnlyGuard)
   createCategory(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
@@ -125,6 +133,7 @@ export class CommunitiesController {
   }
 
   @Patch(":id/categories/:categoryId")
+  @UseGuards(UserOnlyGuard)
   updateCategory(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(categoryParams)) params: { id: string; categoryId: string },
@@ -134,6 +143,7 @@ export class CommunitiesController {
   }
 
   @Delete(":id/categories/:categoryId")
+  @UseGuards(UserOnlyGuard)
   deleteCategory(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(categoryParams)) params: { id: string; categoryId: string },
@@ -142,6 +152,7 @@ export class CommunitiesController {
   }
 
   @Post(":id/channels")
+  @UseGuards(UserOnlyGuard)
   createChannel(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
@@ -151,6 +162,7 @@ export class CommunitiesController {
   }
 
   @Patch(":id/channels/:channelId")
+  @UseGuards(UserOnlyGuard)
   updateChannel(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(channelParams)) params: { id: string; channelId: string },
@@ -160,6 +172,7 @@ export class CommunitiesController {
   }
 
   @Delete(":id/channels/:channelId")
+  @UseGuards(UserOnlyGuard)
   deleteChannel(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(channelParams)) params: { id: string; channelId: string },
@@ -168,6 +181,7 @@ export class CommunitiesController {
   }
 
   @Put(":id/channels/:channelId/overrides")
+  @UseGuards(UserOnlyGuard)
   overrides(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(channelParams)) params: { id: string; channelId: string },
@@ -182,6 +196,7 @@ export class CommunitiesController {
   }
 
   @Post(":id/roles")
+  @UseGuards(UserOnlyGuard)
   createRole(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
@@ -191,6 +206,7 @@ export class CommunitiesController {
   }
 
   @Patch(":id/roles/:roleId")
+  @UseGuards(UserOnlyGuard)
   updateRole(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(roleParams)) params: { id: string; roleId: string },
@@ -200,6 +216,7 @@ export class CommunitiesController {
   }
 
   @Delete(":id/roles/:roleId")
+  @UseGuards(UserOnlyGuard)
   deleteRole(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(roleParams)) params: { id: string; roleId: string },
@@ -213,6 +230,7 @@ export class CommunitiesController {
   }
 
   @Post(":id/invites")
+  @UseGuards(UserOnlyGuard)
   createInvite(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
@@ -222,6 +240,7 @@ export class CommunitiesController {
   }
 
   @Delete(":id/invites/:inviteId")
+  @UseGuards(UserOnlyGuard)
   revokeInvite(
     @CurrentUser() user: PublicUser,
     @Param(new ZodValidationPipe(inviteParams)) params: { id: string; inviteId: string },

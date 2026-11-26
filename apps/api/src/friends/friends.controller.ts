@@ -4,12 +4,13 @@ import type { PublicUser } from "@7chat/types";
 import { friendRequestSchema, idParamSchema, usernameParamSchema } from "@7chat/validation";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { AuthGuard } from "../auth/auth.guard";
+import { UserOnlyGuard } from "../auth/user-only.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { FriendsService } from "./friends.service";
 
 @ApiTags("friends")
 @ApiCookieAuth()
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, UserOnlyGuard)
 @Controller("friends")
 export class FriendsController {
   constructor(private readonly friends: FriendsService) {}

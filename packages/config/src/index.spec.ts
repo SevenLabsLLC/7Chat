@@ -12,6 +12,8 @@ describe("parseApiEnv", () => {
     expect(env.LIVEKIT_URL).toBe("ws://127.0.0.1:7880");
     expect(env.LIVEKIT_API_SECRET).toBe("");
     expect(env.VOICE_TOKEN_RATE_LIMIT_MAX).toBe(30);
+    expect(env.WEBHOOK_RATE_LIMIT_MAX).toBe(30);
+    expect(env.WEBHOOK_RATE_LIMIT_WINDOW_SECONDS).toBe(60);
     expect(env.PUBLIC_APP_URL).toBe("http://localhost:5173");
     expect(env.STAFF_EMAILS).toBe("");
     expect(env.SMTP_URL).toBeUndefined();

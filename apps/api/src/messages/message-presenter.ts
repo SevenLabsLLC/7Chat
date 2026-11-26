@@ -8,7 +8,9 @@ import { UsersService } from "../users/users.service";
 const messageInclude = {
   author: true,
   mentions: { include: { user: { select: { id: true, username: true } } } },
-  replyTo: { select: { id: true, content: true, deletedAt: true, author: { select: { displayName: true } } } },
+  replyTo: {
+    select: { id: true, content: true, deletedAt: true, webhookName: true, author: { select: { displayName: true } } },
+  },
 } as const;
 
 export { messageInclude };
@@ -16,7 +18,7 @@ export { messageInclude };
 export type MessageRow = Message & {
   author: User;
   mentions: Array<{ userId: string; user: { id: string; username: string } }>;
-  replyTo: { id: string; content: string; deletedAt: Date | null; author: { displayName: string } } | null;
+  replyTo: { id: string; content: string; deletedAt: Date | null; webhookName: string | null; author: { displayName: string } } | null;
 };
 
 @Injectable()
@@ -46,8 +48,10 @@ export class MessagePresenter {
     const pollsByMessage = new Map(polls.map((poll) => [poll.messageId, poll]));
 
     return rows.flatMap((row) => {
-      const author = profiles.get(row.authorId);
-      if (!author) return [];
+      const profile = profiles.get(row.authorId);
+      if (!profile) return [];
+      const webhook = row.webhookName ? { id: row.webhookId, name: row.webhookName } : null;
+      const author = webhook ? { ...profile, displayName: webhook.name } : profile;
       const deleted = row.deletedAt != null;
       const poll = pollsByMessage.get(row.id);
       return [
@@ -60,7 +64,7 @@ export class MessagePresenter {
           replyTo: row.replyTo
             ? {
                 id: row.replyTo.id,
-                authorName: row.replyTo.author.displayName,
+                authorName: row.replyTo.webhookName ?? row.replyTo.author.displayName,
                 excerpt: row.replyTo.deletedAt ? null : excerpt(row.replyTo.content),
               }
             : null,
@@ -72,6 +76,7 @@ export class MessagePresenter {
           bookmarked: bookmarked.has(row.id),
           createdAt: row.createdAt.toISOString(),
           editedAt: row.editedAt?.toISOString() ?? null,
+          webhook,
         },
       ];
     });

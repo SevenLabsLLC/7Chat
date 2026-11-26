@@ -22,6 +22,7 @@ import {
 } from "@7chat/validation";
 import { z } from "zod";
 import { AuthGuard } from "../auth/auth.guard";
+import { UserOnlyGuard } from "../auth/user-only.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { ModerationRateLimitGuard } from "./moderation-rate-limit.guard";
@@ -42,7 +43,7 @@ const appealParams = z.object({
 
 @ApiTags("moderation")
 @ApiCookieAuth()
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, UserOnlyGuard)
 @Controller()
 export class ModerationController {
   constructor(private readonly moderation: ModerationService) {}
