@@ -1,14 +1,15 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import type { Readable } from "node:stream";
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import type { ApiEnv } from "@7chat/config";
 
 export interface ObjectStorage {
   readonly driver: "local" | "s3";
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   open(key: string): Promise<Readable>;
+  delete(key: string): Promise<void>;
 }
 
 export class LocalObjectStorage implements ObjectStorage {
@@ -19,7 +20,7 @@ export class LocalObjectStorage implements ObjectStorage {
     this.root = resolve(directory);
   }
 
-  async put(key: string, body: Buffer): Promise<void> {
+  async put(key: string, body: Buffer, _contentType: string): Promise<void> {
     const full = this.safePath(key);
     await mkdir(dirname(full), { recursive: true });
     await writeFile(full, body);
@@ -27,6 +28,15 @@ export class LocalObjectStorage implements ObjectStorage {
 
   async open(key: string): Promise<Readable> {
     return createReadStream(this.safePath(key));
+  }
+
+  async delete(key: string): Promise<void> {
+    try {
+      await unlink(this.safePath(key));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw error;
+    }
   }
 
   private safePath(key: string): string {
@@ -75,6 +85,10 @@ export class S3ObjectStorage implements ObjectStorage {
     const result = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
     if (!result.Body) throw new Error("Empty object");
     return result.Body as Readable;
+  }
+
+  async delete(key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
 }
 

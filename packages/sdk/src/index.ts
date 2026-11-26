@@ -280,6 +280,22 @@ export class SevenChatClient {
     });
   }
 
+  uploadAvatar(file: UploadFile): Promise<PublicUser> {
+    return this.sendFile("/api/v1/users/me/avatar", file);
+  }
+
+  deleteAvatar(): Promise<PublicUser> {
+    return this.request("/api/v1/users/me/avatar", { method: "DELETE" });
+  }
+
+  uploadBanner(file: UploadFile): Promise<PublicUser> {
+    return this.sendFile("/api/v1/users/me/banner", file);
+  }
+
+  deleteBanner(): Promise<PublicUser> {
+    return this.request("/api/v1/users/me/banner", { method: "DELETE" });
+  }
+
   profile(username: string): Promise<PublicProfile> {
     return this.request<PublicProfile>(`/api/v1/users/${encodeURIComponent(username)}`);
   }
@@ -344,6 +360,22 @@ export class SevenChatClient {
 
   updateCommunity(id: string, input: UpdateCommunityInput): Promise<CommunityDetail> {
     return this.request(`/api/v1/communities/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+  }
+
+  uploadCommunityIcon(id: string, file: UploadFile): Promise<CommunityDetail> {
+    return this.sendFile(`/api/v1/communities/${id}/icon`, file);
+  }
+
+  deleteCommunityIcon(id: string): Promise<CommunityDetail> {
+    return this.request(`/api/v1/communities/${id}/icon`, { method: "DELETE" });
+  }
+
+  uploadCommunityBanner(id: string, file: UploadFile): Promise<CommunityDetail> {
+    return this.sendFile(`/api/v1/communities/${id}/banner`, file);
+  }
+
+  deleteCommunityBanner(id: string): Promise<CommunityDetail> {
+    return this.request(`/api/v1/communities/${id}/banner`, { method: "DELETE" });
   }
 
   deleteCommunity(id: string): Promise<{ ok: true }> {
@@ -761,6 +793,12 @@ export class SevenChatClient {
     });
   }
 
+  private sendFile<T>(path: string, file: UploadFile): Promise<T> {
+    const body = new FormData();
+    body.append("file", file, file.name && file.name.length > 0 ? file.name : "image");
+    return this.request(path, { method: "POST", body });
+  }
+
   private resolve(path: string): string {
     const base = this.options.baseUrl?.replace(/\/$/, "") ?? "";
     if (!base) return path;
@@ -792,6 +830,8 @@ export class SevenChatClient {
     return data as T;
   }
 }
+
+type UploadFile = Blob & { name?: string };
 
 function readableMessage(data: ApiErrorBody | null): string | undefined {
   if (!data) return undefined;

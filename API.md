@@ -119,11 +119,17 @@ Auth routes, including the 501s, share a per-IP limit (`AUTH_RATE_LIMIT_MAX` per
 
 ## Profiles
 
-`PATCH /api/v1/users/me` updates any of `displayName`, `bio`, `status`, `customStatus`, `pronouns`, `accentColor`, `avatarUrl`, `bannerUrl`. URLs must be `http` or `https`.
+`PATCH /api/v1/users/me` updates any of `displayName`, `bio`, `status`, `customStatus`, `pronouns`, `accentColor`, `avatarUrl`, `bannerUrl`. URL fields must be `http` or `https`. Omitting `avatarUrl` or `bannerUrl` leaves the current value, including an older https URL or a stored upload. Setting one of those fields to a new URL or to `null` deletes the previous stored file when the previous value pointed at this API.
 
 `GET /api/v1/users/:username` returns a public profile. `status` is the live presence value. `preference` is the saved status. Email is not included.
 
-`POST /api/v1/users/me/media` returns `501`. Profile image upload is not implemented. Set `avatarUrl` or `bannerUrl` instead. Message attachments are a different route and are described below.
+`POST /api/v1/users/me/avatar` and `POST /api/v1/users/me/banner` take `multipart/form-data` with a field named `file`. `DELETE` on the same paths clears that image. Both require a user session. A bot token is `403`. The response is the public user. `201` on upload, `200` on delete.
+
+The signature must be jpeg, png, gif, or webp. SVG and HTML are `400`, including a file whose declared type is `image/svg+xml` or `text/html`. The bytes are re-encoded to WebP. Orientation is applied and location metadata is not kept. Square sizes are 64, 128, 256, and 512 when the source is at least that large, plus the source size when it is smaller than 512 and not already one of those sizes. A source smaller than 64 is stored at its own size. Nothing is enlarged. A GIF contributes its first frame. Files are not malware-scanned.
+
+`avatarUrl` or `bannerUrl` is then `/api/v1/media/users/:userId/avatar` or `.../banner`. `GET` that path requires a session and returns `image/webp`. `?size=` picks the smallest stored variant at least that wide, or the largest stored variant when every one is smaller. `Cache-Control` is `private, no-store`. `X-Content-Type-Options` is `nosniff`. A missing image is `404`. An unsigned request is `401`.
+
+Uploads use the same per-user limit as message attachments (`UPLOAD_RATE_LIMIT_MAX` per `UPLOAD_RATE_LIMIT_WINDOW_SECONDS`). Larger than `ATTACHMENT_MAX_BYTES` (default 8 MiB) is `400`. Storage is local disk unless `STORAGE_DRIVER=s3` is already configured. Message attachments are a different route.
 
 ## Friends
 
@@ -150,7 +156,9 @@ A block in either direction rejects a new request and a direct message.
 
 `GET /api/v1/communities/:id` returns the community, categories, and channels the caller can view, plus unread counts. A private channel is omitted. Non-members get 403.
 
-`PATCH /api/v1/communities/:id` requires `ManageCommunity`. `DELETE /api/v1/communities/:id` is owner-only.
+`PATCH /api/v1/communities/:id` requires `ManageCommunity`. `iconUrl` and `bannerUrl` on create and update still accept an `http` or `https` URL. Omitting them leaves the current value. Replacing or clearing a stored image deletes the previous file. `DELETE /api/v1/communities/:id` is owner-only and deletes a stored icon and banner.
+
+`POST /api/v1/communities/:id/icon` and `POST /api/v1/communities/:id/banner` upload a file with the same checks as a profile image. `DELETE` on those paths clears it. Both require `ManageCommunity`. A member without that permission is `403`. The response is the community detail. The stored value is `/api/v1/media/communities/:id/icon` or `.../banner`. `GET` requires a session. A public community image can be read by any signed-in user. A private community image also requires membership, and a non-member is `403`. Icon variants follow the square sizes. Banner variants use widths 480, 960, and 1440, cropped toward 3:1, and a smaller source is stored at its own size. These files are not malware-scanned.
 
 `POST /api/v1/communities/:id/join` joins a public community. Private communities require `POST /api/v1/invites/:code/join`.
 
@@ -375,4 +383,4 @@ A normal message whose text is `/not-a-command` is still a message. The API does
 
 ## Still not in this API
 
-Outgoing bot callbacks, a public bot directory, typed command arguments, browser push, notification email, malware scanning, anti-raid scoring, and an encryption API. Staff can list accounts, communities, reports, and audit events, and can revoke sessions and mark a report reviewed. That is not a trust-and-safety case system. Message bodies and attachment bytes are not end-to-end encrypted. Media through LiveKit is not end-to-end encrypted. Profile media upload is still `501`. TURN, stage channels, AFK channels, and push-to-talk are not implemented. TOTP and WebAuthn are not implemented, including for staff.
+Outgoing bot callbacks, a public bot directory, typed command arguments, browser push, notification email, malware scanning, anti-raid scoring, and an encryption API. Staff can list accounts, communities, reports, and audit events, and can revoke sessions and mark a report reviewed. That is not a trust-and-safety case system. Message bodies and attachment bytes are not end-to-end encrypted. Media through LiveKit is not end-to-end encrypted. Profile and community images are re-encoded WebP and are not malware-scanned. TURN, stage channels, AFK channels, and push-to-talk are not implemented. TOTP and WebAuthn are not implemented, including for staff.

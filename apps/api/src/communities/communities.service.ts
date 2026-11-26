@@ -35,6 +35,7 @@ import type {
 } from "@7chat/validation";
 import type { ChannelOverride, Community } from "@prisma/client";
 import { AccessService, type CommunityAccess } from "../access/access.service";
+import { ImageMediaService } from "../media/image-media.service";
 import { MessagesService } from "../messages/messages.service";
 import { ModerationService } from "../moderation/moderation.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -50,6 +51,7 @@ export class CommunitiesService {
     private readonly users: UsersService,
     private readonly messages: MessagesService,
     private readonly moderation: ModerationService,
+    private readonly images: ImageMediaService,
   ) {}
 
   async listMine(userId: string): Promise<{ communities: CommunitySummary[] }> {
@@ -171,6 +173,8 @@ export class CommunitiesService {
 
   async update(userId: string, communityId: string, input: UpdateCommunityInput): Promise<CommunityDetail> {
     await this.access.assertCommunity(userId, communityId, Permission.ManageCommunity);
+    const existing = await this.prisma.community.findUnique({ where: { id: communityId } });
+    if (!existing) throw new NotFoundException("Community not found");
     await this.prisma.community.update({
       where: { id: communityId },
       data: {
@@ -181,13 +185,20 @@ export class CommunitiesService {
         bannerUrl: input.bannerUrl,
       },
     });
+    await this.images.releaseIfReplaced(existing.iconUrl, input.iconUrl, "communities", communityId, "icon");
+    await this.images.releaseIfReplaced(existing.bannerUrl, input.bannerUrl, "communities", communityId, "banner");
     return this.get(userId, communityId);
   }
 
   async remove(userId: string, communityId: string) {
     const access = await this.access.loadCommunity(userId, communityId);
     if (!access.isOwner) throw new ForbiddenException("Only the owner can delete this community");
+    const existing = await this.prisma.community.findUnique({ where: { id: communityId } });
     await this.prisma.community.delete({ where: { id: communityId } });
+    if (existing) {
+      await this.images.discardIfStored(existing.iconUrl, "communities", communityId, "icon");
+      await this.images.discardIfStored(existing.bannerUrl, "communities", communityId, "banner");
+    }
     return { ok: true as const };
   }
 

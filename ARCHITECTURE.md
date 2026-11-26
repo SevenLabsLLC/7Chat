@@ -26,7 +26,7 @@ pnpm is the better fit for a long-lived monorepo:
 
 PostgreSQL is the system of record, including attachment metadata, the message search vector, voice-channel join rows, moderation rows (warnings, timeouts, bans, appeals, keywords, reports, audit events), and bot rows (accounts, token hashes, installs, incoming webhooks, slash commands, and command interactions). Redis holds auth, message, upload, search, voice-token, moderation, report, and webhook rate-limit counters, plus presence, when it is reachable. Sessions themselves are rows in Postgres, so a Redis restart does not sign people out. If Redis is down, the API logs a warning and keeps rate limits and presence in process memory. That fallback is weaker (not shared across instances) and is called out in [SECURITY.md](SECURITY.md).
 
-Uploaded bytes go to `UPLOAD_DIR` when `STORAGE_DRIVER=local`. `STORAGE_DRIVER=s3` uses the AWS SDK against `S3_BUCKET`. Message search is a Postgres `tsvector` and `plainto_tsquery`. Meilisearch is not part of this process.
+Uploaded bytes go to `UPLOAD_DIR` when `STORAGE_DRIVER=local`. `STORAGE_DRIVER=s3` uses the AWS SDK against `S3_BUCKET`. Message attachments and profile or community images share that choice. Profile images are re-encoded to WebP before they are stored. Message search is a Postgres `tsvector` and `plainto_tsquery`. Meilisearch is not part of this process.
 
 ## Realtime
 

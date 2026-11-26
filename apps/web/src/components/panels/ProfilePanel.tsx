@@ -2,11 +2,13 @@ import type { PresenceStatus } from "@7chat/types";
 import { updateProfileSchema } from "@7chat/validation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
+import { ImageFileControl } from "@/components/media/ImageFileControl";
 import { statusLabel } from "@/components/people/StatusDot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/errors";
+import { mediaUrl } from "@/lib/media";
 import { useSession } from "@/stores/session";
 
 const statuses: PresenceStatus[] = ["online", "idle", "dnd", "offline"];
@@ -21,8 +23,6 @@ export function ProfilePanel() {
   const [customStatus, setCustomStatus] = useState(user?.customStatus ?? "");
   const [pronouns, setPronouns] = useState(user?.pronouns ?? "");
   const [accentColor, setAccentColor] = useState(user?.accentColor ?? "#c4a35a");
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? "");
-  const [bannerUrl, setBannerUrl] = useState(user?.bannerUrl ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
@@ -32,13 +32,28 @@ export function ProfilePanel() {
 
   useEffect(() => {
     setAvatarBroken(false);
-  }, [avatarUrl]);
+  }, [user?.avatarUrl]);
 
   useEffect(() => {
     setBannerBroken(false);
-  }, [bannerUrl]);
+  }, [user?.bannerUrl]);
 
   if (!user) return null;
+
+  const avatarSrc = mediaUrl(user.avatarUrl, 128);
+  const bannerSrc = mediaUrl(user.bannerUrl, 960);
+
+  async function saveImage(kind: "avatar" | "banner", file: File) {
+    const next = kind === "avatar" ? await api.uploadAvatar(file) : await api.uploadBanner(file);
+    setUser(next);
+    queryClient.setQueryData(["me"], { user: next });
+  }
+
+  async function removeImage(kind: "avatar" | "banner") {
+    const next = kind === "avatar" ? await api.deleteAvatar() : await api.deleteBanner();
+    setUser(next);
+    queryClient.setQueryData(["me"], { user: next });
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -52,8 +67,6 @@ export function ProfilePanel() {
       customStatus: customStatus.trim() ? customStatus.trim() : null,
       pronouns: pronouns.trim() ? pronouns.trim() : null,
       accentColor,
-      avatarUrl: avatarUrl.trim() ? avatarUrl.trim() : null,
-      bannerUrl: bannerUrl.trim() ? bannerUrl.trim() : null,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check the profile fields.");
@@ -78,14 +91,14 @@ export function ProfilePanel() {
       <h1 className="text-2xl font-semibold">Profile</h1>
       <p className="mt-1 text-sm text-muted">@{user.username}</p>
       <div className="mt-4 overflow-hidden rounded-md border">
-        {bannerUrl && !bannerBroken ? (
-          <img src={bannerUrl} alt="" className="h-28 w-full object-cover" onError={() => setBannerBroken(true)} />
+        {bannerSrc && !bannerBroken ? (
+          <img src={bannerSrc} alt="" className="h-28 w-full object-cover" onError={() => setBannerBroken(true)} />
         ) : (
           <div className="h-28 w-full bg-surface-2" />
         )}
         <div className="flex items-center gap-3 px-3 py-3">
-          {avatarUrl && !avatarBroken ? (
-            <img src={avatarUrl} alt="" className="h-12 w-12 rounded-md object-cover" onError={() => setAvatarBroken(true)} />
+          {avatarSrc && !avatarBroken ? (
+            <img src={avatarSrc} alt="" className="h-12 w-12 rounded-md object-cover" onError={() => setAvatarBroken(true)} />
           ) : (
             <span
               className="flex h-12 w-12 items-center justify-center rounded-md text-sm font-semibold text-white"
@@ -159,17 +172,24 @@ export function ProfilePanel() {
           <Input id="profile-accent" className="mt-1" value={accentColor} onChange={(event) => setAccentColor(event.target.value)} maxLength={7} spellCheck={false} />
         </label>
       </div>
-      <label className="mt-3 block text-sm" htmlFor="profile-avatar">
-        <span className="text-muted">Avatar URL</span>
-        <Input id="profile-avatar" className="mt-1" value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} placeholder="https://" inputMode="url" />
-      </label>
-      <label className="mt-3 block text-sm" htmlFor="profile-banner">
-        <span className="text-muted">Banner URL</span>
-        <Input id="profile-banner" className="mt-1" value={bannerUrl} onChange={(event) => setBannerUrl(event.target.value)} placeholder="https://" inputMode="url" />
-      </label>
-      <p className="mt-2 text-xs text-muted">
-        Avatar and banner are https image URLs. Profile image upload is not available.
-      </p>
+      <ImageFileControl
+        label="Avatar"
+        url={user.avatarUrl}
+        size={128}
+        frameClassName="h-16 w-16 rounded-md"
+        preview={false}
+        onFile={(file) => saveImage("avatar", file)}
+        onRemove={() => removeImage("avatar")}
+      />
+      <ImageFileControl
+        label="Banner"
+        url={user.bannerUrl}
+        size={960}
+        frameClassName="h-24 w-full rounded-md"
+        preview={false}
+        onFile={(file) => saveImage("banner", file)}
+        onRemove={() => removeImage("banner")}
+      />
       {error ? <p role="alert" className="mt-3 text-sm text-danger">{error}</p> : null}
       {saved ? <p className="mt-3 text-sm text-accent">Saved.</p> : null}
       <Button className="mt-4" type="submit" disabled={pending}>

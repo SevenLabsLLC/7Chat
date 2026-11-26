@@ -1,7 +1,9 @@
-import { Body, Controller, Get, NotImplementedException, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { PublicUser } from "@7chat/types";
 import { updateProfileSchema, usernameParamSchema, type UpdateProfileInput } from "@7chat/validation";
+import type { Request } from "express";
+import { MultipartUploads } from "../attachments/multipart";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { AuthGuard } from "../auth/auth.guard";
 import { UserOnlyGuard } from "../auth/user-only.guard";
@@ -13,7 +15,10 @@ import { UsersService } from "./users.service";
 @UseGuards(AuthGuard)
 @Controller("users")
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly multipart: MultipartUploads,
+  ) {}
 
   @Patch("me")
   @UseGuards(UserOnlyGuard)
@@ -25,16 +30,32 @@ export class UsersController {
     return this.users.updateMe(user.id, body);
   }
 
-  @Post("me/media")
-  @ApiOperation({
-    summary: "Upload seam",
-    description:
-      "Object storage upload is not implemented. Set avatarUrl or bannerUrl on PATCH /users/me to an http(s) URL.",
-  })
-  uploadMedia(): never {
-    throw new NotImplementedException(
-      "Object storage upload is not implemented. Set avatarUrl or bannerUrl to an https URL.",
-    );
+  @Post("me/avatar")
+  @UseGuards(UserOnlyGuard)
+  @ApiOperation({ summary: "Upload the signed-in user's avatar. Re-encoded to WebP. Not malware-scanned." })
+  async uploadAvatar(@CurrentUser() user: PublicUser, @Req() req: Request) {
+    return this.users.setImage(user.id, "avatar", await this.multipart.read(req));
+  }
+
+  @Delete("me/avatar")
+  @UseGuards(UserOnlyGuard)
+  @ApiOperation({ summary: "Remove the signed-in user's avatar and delete the stored file" })
+  clearAvatar(@CurrentUser() user: PublicUser) {
+    return this.users.clearImage(user.id, "avatar");
+  }
+
+  @Post("me/banner")
+  @UseGuards(UserOnlyGuard)
+  @ApiOperation({ summary: "Upload the signed-in user's banner. Re-encoded to WebP. Not malware-scanned." })
+  async uploadBanner(@CurrentUser() user: PublicUser, @Req() req: Request) {
+    return this.users.setImage(user.id, "banner", await this.multipart.read(req));
+  }
+
+  @Delete("me/banner")
+  @UseGuards(UserOnlyGuard)
+  @ApiOperation({ summary: "Remove the signed-in user's banner and delete the stored file" })
+  clearBanner(@CurrentUser() user: PublicUser) {
+    return this.users.clearImage(user.id, "banner");
   }
 
   @Get(":username")
