@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Quick switcher
+
+- Ctrl+K or ⌘K opens a jump list of communities, channels, and direct or group conversations the signed-in user can already open. It uses the existing lists. A private channel the caller cannot view is left out.
+- Escape, focus restore, and the Tab trap match the other dialogs. The panel uses the theme tokens and fits a 390px width. It does not search message text and it adds no route. This is not deployed.
+
 ## Unreleased — Message composer
 
 - The composer has an emoji picker, mention autocomplete for people who can read that conversation, and a markdown preview of the unsent draft. `@username` is highlighted in rendered messages. Code stays literal.

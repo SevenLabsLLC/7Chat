@@ -179,6 +179,14 @@ Status: the controls below are in the message composer. Drafts, paste, drop, and
 - [x] Preview renders the unsent draft with the same markdown renderer as a sent message. `@username` is highlighted. Text inside code stays as written
 - [x] Each conversation still keeps its draft, including selected files. Paste and drop still attach files. The send key is still Enter on a wide screen with a fine pointer, and the Send button otherwise
 
+## Quick switcher
+
+Status: the signed-in shell opens one jump list from the keyboard. It reads the same community, channel, and conversation lists the rail and sidebar already use. A checked item is what the code does. It does not search message text. It adds no route, no plugin system, and no third-party key. Files are not scanned. Messages are not end-to-end encrypted.
+
+- [x] Ctrl+K, or ⌘K, opens the list and closes it again. Escape, focus restore, and the Tab trap are the same dialog behavior as the other panels. Arrow keys move the highlight. Enter or a click opens that place
+- [x] The list is communities the caller has joined, the channels `GET /api/v1/communities/:id` already returns for those communities, and the caller's direct and group conversations. A private channel the caller cannot view is omitted. A public community the caller has not joined is omitted
+- [x] The panel uses the theme tokens and stays within the viewport at desktop width and at 390px
+
 ## Later, not in this milestone
 
 - Meilisearch. Message search is Postgres full-text for now
