@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Menu, Users, X } from "lucide-react";
 import { Mark } from "@/components/brand/Mark";
+import { QuickSwitcher } from "@/components/shell/QuickSwitcher";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/errors";
@@ -183,6 +184,7 @@ export function AppShell({
       ) : null}
 
       {members && membersOpen ? <PeopleDrawer onClose={() => setMembersOpen(false)}>{members}</PeopleDrawer> : null}
+      <QuickSwitcher />
     </div>
   );
 }

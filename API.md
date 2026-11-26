@@ -184,7 +184,7 @@ Permission names: `ViewCommunity`, `SendMessages`, `ManageChannels`, `ManageComm
 
 Direct messages, group conversations, and text channels share one message table.
 
-`GET /api/v1/conversations` lists the caller's direct and group conversations with unread counts. Channel history is loaded from the channel's `conversationId`.
+`GET /api/v1/conversations` lists the caller's direct and group conversations with unread counts. Channel history is loaded from the channel's `conversationId`. The web quick switcher reads this list, `GET /api/v1/communities`, and `GET /api/v1/communities/:id`. A private channel stays omitted. The switcher adds no route.
 
 `POST /api/v1/conversations` with `{ "kind": "dm", "username" }` or `{ "kind": "group", "usernames": ["a", "b"], "name": "optional" }`. A group needs two other people. A block prevents the direct message and prevents the creator from adding a blocked person.
 
