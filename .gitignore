@@ -18,5 +18,7 @@ blob-report
 .vscode
 .gradle
 apps/android/**/build
+apps/android/local.properties
+apps/android/.kotlin
 data/
 infrastructure/nginx/certs/

@@ -60,14 +60,14 @@ Status: the items below are implemented and covered by integration tests that we
 
 The messages section above and this section were written as competing Milestone 3 scopes. Both are in the tree. Mail does not replace attachments, and attachments do not replace mail.
 
-Status: the checked items are implemented and covered by tests that were run, or by a browser pass. The Android device app is not.
+Status: the checked items are implemented and covered by tests that were run, or by a browser pass. The Android app signs in and uses text channels. Voice on a device is not in that app.
 
 - [x] Email verification and password reset. Tokens are hashed. The API enqueues BullMQ jobs. `apps/worker` delivers them. Without `SMTP_URL` the delivery record is the outbox row and no inbox is contacted. An SMTP transport is covered by a local server test in `@7chat/mail`
 - [x] Web pages to request a reset, confirm a reset, and open a verification link. The signed-in shell can queue a verification message
 - [x] Staff flag on the user, set from `STAFF_EMAILS` at API startup or directly in the database. Clients cannot grant it
 - [x] Admin app (`apps/admin`, port 5174): sign in, and for a staff account list recent users and communities and revoke sessions. A normal member gets 403 from the API
-- [x] JVM bearer client in `apps/android` with tests for login, current user, logout, and an owner-only token file
-- [ ] Android device UI and APK. No Android SDK image was built or installed
+- [x] JVM bearer client in `apps/android` with tests for login, current user, logout, an owner-only token file, community list, and text-channel messages
+- [x] Android device UI in `apps/android/app` (Kotlin, Jetpack Compose, Material 3). Register, sign in, and a bearer token in encrypted storage. Joined and public communities, create, join, open a text channel, send and read messages. Permission checks stay on the server. Voice, forums, direct messages, and Socket.IO are not in this app. `./gradlew :app:assembleDebug` builds a debug APK when the Android SDK is installed. No emulator system image was installed. This is not a store release
 
 Not in this milestone: TOTP, WebAuthn, profile image upload, moderation actions, malware scanning, and an inbox delivery when `SMTP_URL` is unset.
 
@@ -202,10 +202,10 @@ Status: the web client below is implemented. A checked item is what the code doe
 - Meilisearch. Message search is Postgres full-text for now
 - Web push (the tab can be closed), notification email, and quiet-hour enforcement. The service worker does not subscribe to push and does not store message text. Alerts while a tab is open and hidden are in the browser alerts section
 - Malware scanning. The scan hook records `not_scanned` only
-- Android device UI and an APK. The JVM bearer client is already in `apps/android`
+- Android voice, forums, direct messages, live socket updates, and a store release. The device UI signs in and uses text channels. No emulator system image ships with the repo
 - Anti-raid scoring
 - End-to-end encryption is not claimed. Message text is stored in Postgres in the clear
 
 ## Explicitly still out of scope
 
-An Android device binary and web push. The shell service worker does not deliver push, does not store message text, and does not store API responses. Browser alerts while a tab is open are a separate, checked item above. TOTP and WebAuthn still return 501. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work. The keyword list is not a classifier, and the report queue is not a case system. Outgoing bot callbacks, a public bot directory, and typed slash-command options are not part of Milestone 6. Log shipping, a managed database, and a live deploy are not part of Milestone 7. Malware scanning is not implemented.
+An Android store release and web push. The debug app covers sign-in and text channels. Voice on a device is not in that app. The shell service worker does not deliver push, does not store message text, and does not store API responses. Browser alerts while a tab is open are a separate, checked item above. TOTP and WebAuthn still return 501. TURN, stage channels, AFK channels, and push-to-talk are not part of the voice work. The keyword list is not a classifier, and the report queue is not a case system. Outgoing bot callbacks, a public bot directory, and typed slash-command options are not part of Milestone 6. Log shipping, a managed database, and a live deploy are not part of Milestone 7. Malware scanning is not implemented.

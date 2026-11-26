@@ -1,29 +1,35 @@
 package com.sevenlabs.chat
 
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
+import java.util.concurrent.TimeUnit
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Bearer-token client for the 7Chat HTTP API.
- * This module runs on the JVM so it can be tested without an Android SDK.
- * A device build should keep the token in encrypted platform storage. [FileTokenStore] is the tested stand-in.
+ * The device app passes the same client an [OkHttpClient] and stores the token itself.
+ * [FileTokenStore] is the JVM stand-in covered by tests. It is not device storage.
  */
 class SevenChatClient(
     private val baseUrl: String,
-    private val http: HttpClient = HttpClient.newHttpClient(),
+    private val http: OkHttpClient = defaultHttp,
 ) {
     fun register(email: String, username: String, password: String, displayName: String? = null): AuthSession {
-        val nameField = if (displayName == null) "" else ",\"displayName\":${jsonString(displayName)}"
         return parseSession(
             send(
                 "/api/v1/auth/register",
                 "POST",
-                """{"email":${jsonString(email)},"username":${jsonString(username)},"password":${jsonString(password)}$nameField}""",
+                json.encodeToString(RegisterBody(email, username, password, displayName?.takeIf { it.isNotBlank() })),
                 token = null,
             ),
         )
@@ -34,7 +40,7 @@ class SevenChatClient(
             send(
                 "/api/v1/auth/login",
                 "POST",
-                """{"identifier":${jsonString(identifier)},"password":${jsonString(password)}}""",
+                json.encodeToString(LoginBody(identifier, password)),
                 token = null,
             ),
         )
@@ -42,30 +48,92 @@ class SevenChatClient(
 
     fun me(token: String): PublicUser {
         val body = send("/api/v1/auth/me", "GET", body = null, token = token)
-        val user = sliceObject(body, "user") ?: throw ApiException(200, "Response did not include a user")
-        return parseUser(user)
+        val user = decode<UserEnvelope>(body).user ?: throw ApiException(200, "Response did not include a user")
+        return user.toPublicUser()
     }
 
     fun logout(token: String) {
         send("/api/v1/auth/logout", "POST", body = null, token = token)
     }
 
+    fun communities(token: String): List<CommunitySummary> {
+        return decode<CommunityListDto>(send("/api/v1/communities", "GET", body = null, token = token)).communities.map { it.toSummary() }
+    }
+
+    fun discoverCommunities(token: String): List<CommunitySummary> {
+        return decode<CommunityListDto>(send("/api/v1/communities/discover", "GET", body = null, token = token)).communities.map { it.toSummary() }
+    }
+
+    fun community(token: String, communityId: String): CommunityDetail {
+        return decode<CommunityDetailDto>(send("/api/v1/communities/${encode(communityId)}", "GET", body = null, token = token)).toDetail()
+    }
+
+    fun createCommunity(token: String, name: String): CommunityDetail {
+        return decode<CommunityDetailDto>(
+            send(
+                "/api/v1/communities",
+                "POST",
+                json.encodeToString(CreateCommunityBody(name)),
+                token,
+            ),
+        ).toDetail()
+    }
+
+    fun joinCommunity(token: String, communityId: String): CommunityDetail {
+        return decode<CommunityDetailDto>(
+            send("/api/v1/communities/${encode(communityId)}/join", "POST", body = null, token = token),
+        ).toDetail()
+    }
+
+    fun conversation(token: String, conversationId: String): ConversationAccess {
+        val parsed = decode<ConversationDto>(send("/api/v1/conversations/${encode(conversationId)}", "GET", body = null, token = token))
+        return ConversationAccess(id = parsed.id, canSend = parsed.canSend)
+    }
+
+    fun messages(token: String, conversationId: String, cursor: String? = null, limit: Int = 50): MessagePage {
+        val query = buildString {
+            append("?limit=").append(limit.coerceIn(1, 100))
+            if (!cursor.isNullOrBlank()) {
+                append("&cursor=")
+                append(URLEncoder.encode(cursor, StandardCharsets.UTF_8))
+            }
+        }
+        val parsed = decode<MessagePageDto>(
+            send("/api/v1/conversations/${encode(conversationId)}/messages$query", "GET", body = null, token = token),
+        )
+        return MessagePage(messages = parsed.messages.map { it.toMessage() }, nextCursor = parsed.nextCursor)
+    }
+
+    fun sendMessage(token: String, conversationId: String, content: String): ChatMessage {
+        val body = send(
+            "/api/v1/conversations/${encode(conversationId)}/messages",
+            "POST",
+            json.encodeToString(MessageBody(content)),
+            token,
+        )
+        return decode<MessageDto>(body).toMessage()
+    }
+
+    fun markRead(token: String, conversationId: String) {
+        send("/api/v1/conversations/${encode(conversationId)}/read", "POST", "{}", token)
+    }
+
     private fun send(path: String, method: String, body: String?, token: String?): String {
-        val builder = HttpRequest.newBuilder(URI.create(baseUrl.trimEnd('/') + path)).header("accept", "application/json")
+        val requestBody = when {
+            body != null -> body.toRequestBody(JSON)
+            method == "GET" || method == "HEAD" -> null
+            else -> ByteArray(0).toRequestBody(null)
+        }
+        val builder = Request.Builder()
+            .url(baseUrl.trimEnd('/') + path)
+            .header("accept", "application/json")
         if (token != null) builder.header("authorization", "Bearer $token")
-        if (body != null) {
-            builder.header("content-type", "application/json")
-            builder.method(method, HttpRequest.BodyPublishers.ofString(body))
-        } else if (method == "GET") {
-            builder.GET()
-        } else {
-            builder.method(method, HttpRequest.BodyPublishers.noBody())
+        builder.method(method, requestBody)
+        http.newCall(builder.build()).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (response.code !in 200..299) throw ApiException(response.code, text)
+            return text
         }
-        val response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString())
-        if (response.statusCode() !in 200..299) {
-            throw ApiException(response.statusCode(), response.body())
-        }
-        return response.body()
     }
 }
 
@@ -86,62 +154,144 @@ class FileTokenStore(private val path: Path) {
     }
 }
 
-data class PublicUser(
-    val id: String,
-    val email: String,
-    val username: String,
-    val emailVerified: Boolean,
-    val staff: Boolean,
-)
+private val JSON = "application/json; charset=utf-8".toMediaType()
 
-data class AuthSession(val user: PublicUser, val sessionToken: String)
-
-class ApiException(val status: Int, message: String) : RuntimeException(message)
-
-private fun parseSession(body: String): AuthSession {
-    val user = sliceObject(body, "user") ?: throw ApiException(200, "Response did not include a user")
-    return AuthSession(parseUser(user), stringField(body, "sessionToken"))
+private val json = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
 }
 
-private fun parseUser(objectJson: String): PublicUser {
-    return PublicUser(
-        id = stringField(objectJson, "id"),
-        email = stringField(objectJson, "email"),
-        username = stringField(objectJson, "username"),
-        emailVerified = booleanField(objectJson, "emailVerified"),
-        staff = booleanField(objectJson, "staff"),
+private val defaultHttp: OkHttpClient = OkHttpClient.Builder()
+    .followRedirects(false)
+    .followSslRedirects(false)
+    .connectTimeout(15, TimeUnit.SECONDS)
+    .readTimeout(30, TimeUnit.SECONDS)
+    .writeTimeout(30, TimeUnit.SECONDS)
+    .build()
+
+private fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20")
+
+private inline fun <reified T> decode(body: String): T {
+    try {
+        return json.decodeFromString(body)
+    } catch (_: SerializationException) {
+        throw ApiException(200, "Response was not valid JSON")
+    }
+}
+
+@Serializable
+private data class RegisterBody(
+    val email: String,
+    val username: String,
+    val password: String,
+    val displayName: String? = null,
+)
+
+@Serializable
+private data class LoginBody(val identifier: String, val password: String)
+
+@Serializable
+private data class CreateCommunityBody(val name: String)
+
+@Serializable
+private data class MessageBody(val content: String)
+
+@Serializable
+private data class UserDto(
+    val id: String = "",
+    val email: String = "",
+    val username: String = "",
+    val emailVerified: Boolean = false,
+    val staff: Boolean = false,
+) {
+    fun toPublicUser() = PublicUser(id, email, username, emailVerified, staff)
+}
+
+@Serializable
+private data class SessionDto(val user: UserDto? = null, val sessionToken: String = "")
+
+@Serializable
+private data class UserEnvelope(val user: UserDto? = null)
+
+@Serializable
+private data class CommunityDto(
+    val id: String = "",
+    val name: String = "",
+    val description: String = "",
+    val visibility: String = "public",
+) {
+    fun toSummary() = CommunitySummary(id, name, description, visibility)
+}
+
+@Serializable
+private data class CommunityListDto(val communities: List<CommunityDto> = emptyList())
+
+@Serializable
+private data class ChannelDto(
+    val id: String = "",
+    val name: String = "",
+    val type: String = "text",
+    val conversationId: String = "",
+    val unreadCount: Int = 0,
+    val topic: String = "",
+    val position: Int = 0,
+    val slowModeSeconds: Int = 0,
+) {
+    fun toChannel() = ChannelSummary(id, name, type, conversationId, unreadCount, topic, position, slowModeSeconds)
+}
+
+@Serializable
+private data class CommunityDetailDto(
+    val community: CommunityDto = CommunityDto(),
+    val channels: List<ChannelDto> = emptyList(),
+    val permissions: List<String> = emptyList(),
+) {
+    fun toDetail() = CommunityDetail(community.toSummary(), channels.map { it.toChannel() }, permissions)
+}
+
+@Serializable
+private data class ConversationDto(val id: String = "", val canSend: Boolean = false)
+
+@Serializable
+private data class AuthorDto(val username: String = "", val displayName: String = "")
+
+@Serializable
+private data class AttachmentDto(val filename: String = "")
+
+@Serializable
+private data class PollDto(val question: String = "")
+
+@Serializable
+private data class MessageDto(
+    val id: String = "",
+    val content: String? = null,
+    val deleted: Boolean = false,
+    val createdAt: String = "",
+    val author: AuthorDto? = null,
+    val attachments: List<AttachmentDto> = emptyList(),
+    val poll: PollDto? = null,
+) {
+    fun toMessage() = ChatMessage(
+        id = id,
+        authorName = author?.displayName.orEmpty(),
+        authorUsername = author?.username.orEmpty(),
+        content = content,
+        deleted = deleted,
+        createdAt = createdAt,
+        attachmentNames = attachments.map { it.filename }.filter { it.isNotBlank() },
+        pollQuestion = poll?.question?.takeIf { it.isNotBlank() },
     )
 }
 
-private fun sliceObject(json: String, field: String): String? {
-    val key = """"$field":"""
-    val start = json.indexOf(key)
-    if (start < 0) return null
-    val brace = json.indexOf('{', start + key.length)
-    if (brace < 0) return null
-    var depth = 0
-    for (index in brace until json.length) {
-        when (json[index]) {
-            '{' -> depth += 1
-            '}' -> {
-                depth -= 1
-                if (depth == 0) return json.substring(brace, index + 1)
-            }
-        }
-    }
-    return null
-}
+@Serializable
+private data class MessagePageDto(
+    val messages: List<MessageDto> = emptyList(),
+    val nextCursor: String? = null,
+)
 
-private fun stringField(json: String, field: String): String {
-    val match = Regex(""""$field"\s*:\s*"((?:\\.|[^"])*)"""").find(json) ?: throw ApiException(200, "Missing $field")
-    return match.groupValues[1].replace("\\\"", "\"").replace("\\\\", "\\")
-}
-
-private fun booleanField(json: String, field: String): Boolean {
-    val match = Regex(""""$field"\s*:\s*(true|false)""").find(json) ?: throw ApiException(200, "Missing $field")
-    return match.groupValues[1] == "true"
-}
-
-private fun jsonString(value: String): String {
-    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+private fun parseSession(body: String): AuthSession {
+    val parsed = decode<SessionDto>(body)
+    val user = parsed.user ?: throw ApiException(200, "Response did not include a user")
+    if (parsed.sessionToken.isBlank()) throw ApiException(200, "Response did not include a sessionToken")
+    return AuthSession(user.toPublicUser(), parsed.sessionToken)
 }
