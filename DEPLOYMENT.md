@@ -47,9 +47,31 @@ docker compose --profile turn up
 docker compose --profile observability up
 ```
 
-`realtime` starts the LiveKit server described in `infrastructure/livekit/README.md`. The API container receives `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` so it can mint tokens. `turn` and `observability` still start an Alpine container that prints a not-implemented notice and exits. They are not TURN or Grafana.
+`realtime` starts the LiveKit server described in `infrastructure/livekit/README.md`. The API container receives `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` so it can mint tokens. `turn` still starts an Alpine container that prints a not-implemented notice and exits. It is not a TURN server.
 
-`infrastructure/nginx/nginx.conf` is an edge stub for a later host. Compose does not start it. The web image has the proxy that Milestone 1 actually uses.
+`observability` starts Prometheus 2.55.1 and Grafana 11.4.0. Prometheus scrapes `http://api:3001/api/v1/metrics`. Grafana is at http://localhost:3000 with user `admin` and password `GRAFANA_ADMIN_PASSWORD` (default `7chat`, a local default). The dashboard is provisioned. Logs are not shipped, and nothing pages on a failure.
+
+`infrastructure/nginx/nginx.conf` is the TLS edge used by `docker-compose.production.yml`. The default Compose file does not start it. The web image still has its own `/api` proxy so local compose can set a same-origin session cookie. That image gzips text assets, caches `/assets/` as immutable, and sends the page security headers in `infrastructure/docker/security-headers.inc`.
+
+## Production-shaped Compose
+
+This is a host you run yourself. It does not deploy to chat.seven-labs.com and it does not read that host's secrets.
+
+```bash
+infrastructure/scripts/lab-tls.sh
+POSTGRES_PASSWORD='replace-this-url-safe' \
+CORS_ORIGINS='https://localhost' \
+PUBLIC_APP_URL='https://localhost' \
+docker compose -f docker-compose.production.yml up --build
+```
+
+`lab-tls.sh` writes a 30-day certificate for `CN=localhost` under `infrastructure/nginx/certs/`. That directory is gitignored. Use a real certificate on a public name. Postgres and Redis have no host ports. The API is not published except through nginx. Nginx redirects port 80 to 443, and it returns 404 for `/api/v1/metrics`. The API process sets `NODE_ENV=production`, `COOKIE_SECURE=true`, `ENABLE_SWAGGER=false`, `TRUST_PROXY=true`, and `RATE_LIMIT_REQUIRE_REDIS=true`. `POSTGRES_PASSWORD` has to be URL-safe because it is placed in `DATABASE_URL`. Voice stays off until `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` are set. An empty secret makes token routes return 503.
+
+## Backups
+
+`infrastructure/scripts/backup-postgres.sh <directory>` reads `DATABASE_URL` and writes a `pg_dump` custom-format file. It does not print the URL. When `UPLOAD_DIR` is a directory, it also tars those bytes. S3 objects are not downloaded. Redis is not dumped: sessions and messages are in Postgres.
+
+`infrastructure/scripts/restore-postgres.sh --yes <dump-file>` runs `pg_restore --clean --if-exists` against `DATABASE_URL`. Without `--yes` it exits. It does not restore attachment files.
 
 ## CI
 
@@ -57,4 +79,4 @@ docker compose --profile observability up
 
 ## Production gaps
 
-No TLS, no managed database, no horizontal scaling story, no backup command, and no reviewed container scan. Do not put the Compose dev password on a public network. Set a real `POSTGRES_PASSWORD`, a restrictive `CORS_ORIGINS`, `COOKIE_SECURE=true`, and `TRUST_PROXY=true` only behind a proxy you control.
+No managed database, no horizontal scaling story, no scheduled offsite backup, no log shipping, and no reviewed container scan. Do not put the Compose dev password or the Grafana default on a public network. `docker-compose.production.yml` is the shape for a host you control. It is not a deploy of this repository to a live URL.

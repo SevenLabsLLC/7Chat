@@ -9,6 +9,7 @@ import {
 import type { ApiEnv } from "@7chat/config";
 import type { Request, Response } from "express";
 import { API_ENV } from "../env";
+import { throwIfRedisRateLimitUnavailable } from "../redis/rate-limit";
 import { RedisService } from "../redis/redis.service";
 
 @Injectable()
@@ -29,6 +30,7 @@ export class AuthRateLimitGuard implements CanActivate {
     );
     response.setHeader("X-RateLimit-Limit", String(this.env.AUTH_RATE_LIMIT_MAX));
     response.setHeader("X-RateLimit-Remaining", String(result.remaining));
+    throwIfRedisRateLimitUnavailable(result);
     if (!result.allowed) {
       response.setHeader("Retry-After", String(this.env.AUTH_RATE_LIMIT_WINDOW_SECONDS));
       throw new HttpException("Too many authentication attempts", HttpStatus.TOO_MANY_REQUESTS);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 — Milestone 7 production hardening
+
+- API content security policy, closed unless Swagger is on. Web nginx sends frame denial, `nosniff`, and a page policy that still allows accent-color style attributes and LiveKit blob workers. API responses are `private, no-store`. Hashed assets are immutable.
+- `RATE_LIMIT_REQUIRE_REDIS`. The default stays process-local. The production Compose file sets it, and a Redis outage then returns 503 for limited actions. Health still returns 200 when only Redis is down.
+- `GET /api/v1/metrics` for one process. The observability profile runs Prometheus and Grafana with a provisioned dashboard. The TLS edge returns 404 for that path. Logs are not shipped.
+- Postgres backup and restore scripts. Restore requires `--yes`. Redis is not archived. Local upload bytes are archived only when `UPLOAD_DIR` is a directory.
+- Skip link, named theme controls, Escape to close dialogs and drawers, an offline banner, and a shell service worker. The worker does not cache the API and does not deliver push.
+- `docker-compose.production.yml` and a 30-day localhost certificate script. This release does not deploy to a live host. Messages are not end-to-end encrypted, and files stay `not_scanned`.
+
 ## 0.6.0 — Milestone 6 bots and the developer platform
 
 - Bot accounts owned by a person, with hashed tokens shown once and `Authorization: Bot`. Password login is rejected. Installing a bot adds it as a member on the default role. A private channel stays closed, and an uninstalled bot cannot post.

@@ -37,6 +37,7 @@ import { ModerationService } from "../moderation/moderation.service";
 import { PasswordService } from "../auth/password.service";
 import { generateSessionToken, hashSessionToken } from "../auth/session-token";
 import { PrismaService } from "../prisma/prisma.service";
+import { throwIfRedisRateLimitUnavailable } from "../redis/rate-limit";
 import { RedisService } from "../redis/redis.service";
 
 const MAX_BOTS = 20;
@@ -280,6 +281,7 @@ export class BotsService {
       this.env.MESSAGE_RATE_LIMIT_MAX,
       this.env.MESSAGE_RATE_LIMIT_WINDOW_SECONDS,
     );
+    throwIfRedisRateLimitUnavailable(limit);
     if (!limit.allowed) {
       throw new HttpException("You are sending commands too quickly", HttpStatus.TOO_MANY_REQUESTS);
     }
@@ -326,6 +328,7 @@ export class BotsService {
       this.env.MESSAGE_RATE_LIMIT_MAX,
       this.env.MESSAGE_RATE_LIMIT_WINDOW_SECONDS,
     );
+    throwIfRedisRateLimitUnavailable(limit);
     if (!limit.allowed) {
       throw new HttpException("You are reading commands too quickly", HttpStatus.TOO_MANY_REQUESTS);
     }

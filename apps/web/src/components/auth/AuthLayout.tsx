@@ -1,8 +1,7 @@
 import type * as React from "react";
 import { Link } from "react-router-dom";
+import { ThemeButton } from "@/components/a11y/Chrome";
 import { Mark } from "@/components/brand/Mark";
-import { Button } from "@/components/ui/button";
-import { useSession } from "@/stores/session";
 
 export function AuthLayout({
   title,
@@ -15,9 +14,6 @@ export function AuthLayout({
   children: React.ReactNode;
   footer: React.ReactNode;
 }) {
-  const theme = useSession((state) => state.theme);
-  const toggleTheme = useSession((state) => state.toggleTheme);
-
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.15fr_0.85fr]">
       <section className="relative hidden flex-col justify-between overflow-hidden bg-surface px-12 py-10 lg:flex">
@@ -38,15 +34,13 @@ export function AuthLayout({
         </div>
         <p className="relative text-sm text-muted">Ink and brass. Built for the long run.</p>
       </section>
-      <section className="flex flex-col px-5 py-6 sm:px-8">
+      <main id="main" tabIndex={-1} className="flex flex-col px-5 py-6 outline-none sm:px-8">
         <div className="flex items-center justify-between lg:justify-end">
           <Link to="/" className="flex items-center gap-2 text-accent lg:hidden">
             <Mark className="h-8 w-8" />
             <span className="font-semibold text-foreground">7Chat</span>
           </Link>
-          <Button type="button" variant="ghost" size="sm" onClick={toggleTheme}>
-            {theme === "dark" ? "Light" : "Dark"}
-          </Button>
+          <ThemeButton />
         </div>
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
           <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
@@ -54,7 +48,7 @@ export function AuthLayout({
           <div className="mt-8">{children}</div>
           <div className="mt-6 text-sm text-muted">{footer}</div>
         </div>
-      </section>
+      </main>
     </div>
   );
 }

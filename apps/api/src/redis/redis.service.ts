@@ -3,6 +3,7 @@ import type { ApiEnv } from "@7chat/config";
 import Redis from "ioredis";
 import { API_ENV } from "../env";
 import { MemoryRateLimitStore, type RateLimitResult } from "./memory-rate-limit.store";
+import { rateLimitWhenRedisDown } from "./rate-limit";
 
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
@@ -30,7 +31,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       this.connected = true;
     } catch {
       this.connected = false;
-      this.logger.warn("Redis is unavailable. Auth rate limits are process-local until Redis returns.");
+      this.logger.warn(this.redisDownWarning());
     }
   }
 
@@ -103,7 +104,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async hit(key: string, limit: number, windowSec: number): Promise<RateLimitResult> {
-    if (!this.connected) return this.memory.hit(key, limit, windowSec);
+    if (!this.connected) return this.withoutRedis(key, limit, windowSec);
     const redisKey = `rl:${key}`;
     try {
       const count = await this.client.incr(redisKey);
@@ -116,8 +117,18 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       return { allowed: count <= limit, remaining: Math.max(0, limit - count) };
     } catch {
       this.connected = false;
-      this.logger.warn("Redis rate-limit command failed. Falling back to process-local limits.");
-      return this.memory.hit(key, limit, windowSec);
+      this.logger.warn(this.redisDownWarning());
+      return this.withoutRedis(key, limit, windowSec);
     }
+  }
+
+  private withoutRedis(key: string, limit: number, windowSec: number): RateLimitResult {
+    return rateLimitWhenRedisDown(this.env.RATE_LIMIT_REQUIRE_REDIS) ?? this.memory.hit(key, limit, windowSec);
+  }
+
+  private redisDownWarning(): string {
+    return this.env.RATE_LIMIT_REQUIRE_REDIS
+      ? "Redis is unavailable. RATE_LIMIT_REQUIRE_REDIS is set, so limited actions are refused."
+      : "Redis is unavailable. Rate limits are process-local until Redis returns.";
   }
 }

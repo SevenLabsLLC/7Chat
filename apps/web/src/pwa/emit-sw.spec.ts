@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { cacheDecision } from "./cache-policy";
+import { shellManifest, shellServiceWorkerSource } from "./emit-sw";
+
+describe("shell service worker source", () => {
+  it("embeds the cache policy and a build cache name", () => {
+    const source = shellServiceWorkerSource("7chat-shell-test");
+    expect(source).toContain('const CACHE = "7chat-shell-test"');
+    expect(source).toContain(cacheDecision.toString());
+    expect(source).toContain("cache.match(request.url)");
+    expect(source).not.toContain("/api/v1/auth");
+  });
+
+  it("lists the shell and build files without the worker script", () => {
+    expect(shellManifest(["index.html", "assets/app-abc.js", "sw.js", "assets/app-abc.js.map"])).toEqual([
+      "/",
+      "/index.html",
+      "/manifest.webmanifest",
+      "/favicon.svg",
+      "/icon-192.png",
+      "/icon-512.png",
+      "/assets/app-abc.js",
+    ]);
+  });
+});

@@ -122,11 +122,33 @@ services:
     command: ["echo", "TURN is planned and is not implemented in Milestone 1."]
     restart: "no"
 
-  monitoring:
+  prometheus:
     profiles: ["observability"]
-    image: alpine:3.20
-    command: ["echo", "Grafana and Prometheus are planned and are not implemented in Milestone 1."]
-    restart: "no"
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      # Local default, same idea as the Compose Postgres password. Change it before a shared host.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-7chat}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   7chat_postgres:

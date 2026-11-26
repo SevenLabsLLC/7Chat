@@ -1,6 +1,6 @@
 # 7Chat
 
-7Chat is Seven Labs' real-time communications platform. Milestone 6 adds bots, incoming webhooks, slash commands, and a developer portal on top of community moderation, LiveKit voice and video, communities, text, the Milestone 3 message features, email verification, password reset, a staff admin app, and a tested bearer client. An Android device app is not built yet.
+7Chat is Seven Labs' real-time communications platform. Milestone 7 hardens the Milestone 6 product: security headers, process metrics, backups, an installable shell, and a production-shaped Compose file. It does not deploy to a live host. An Android device app is not built yet.
 
 ## What works
 
@@ -16,10 +16,11 @@
 - A member can read their own warnings and file a report on a message or a user. Members with `ViewAuditLog` can read that community's audit log. Owners cannot be kicked or banned by a non-owner. A member cannot assign a role that grants a permission they do not already hold.
 - Bots: a signed-in person creates a bot, receives a token once, and a community manager installs it. The bot sends `Authorization: Bot` and uses the default member role. Incoming webhooks post into a text channel. Slash commands are read by the bot from the API. The developer page is in the web app. 7Chat does not call a URL you host.
 - Mail worker: `pnpm --filter @7chat/worker dev` consumes the BullMQ queue.
+- The production web build is installable. Its service worker caches the shell and leaves `/api` and `/socket.io` on the network. `GET /api/v1/metrics` is process-local Prometheus text. `docker compose --profile observability up` runs Prometheus and Grafana. `infrastructure/scripts/backup-postgres.sh` dumps Postgres.
 
 ## What does not work yet
 
-TOTP and WebAuthn still return 501. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because profile image upload is not implemented. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or browser push. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no TURN and no end-to-end encryption. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. `apps/android` is a JVM bearer client with tests, not an installed app. The keyword list is not a machine-learning moderator, and reports are a queue rather than a trust-and-safety case system. Bots do not receive an outgoing HTTP callback, and there is no public bot directory. See [ROADMAP.md](ROADMAP.md).
+TOTP and WebAuthn still return 501. Avatar and banner values are `http(s)` URLs. `POST /api/v1/users/me/media` returns 501 because profile image upload is not implemented. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or browser push. The service worker does not cache API responses and does not deliver push. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no TURN and no end-to-end encryption. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. `apps/android` is a JVM bearer client with tests, not an installed app. The keyword list is not a machine-learning moderator, and reports are a queue rather than a trust-and-safety case system. Bots do not receive an outgoing HTTP callback, and there is no public bot directory. Grafana does not ship logs. See [ROADMAP.md](ROADMAP.md).
 
 ## Workspace
 
@@ -54,7 +55,7 @@ The Vite server proxies `/api` to the API so the session cookie is first-party. 
 
 ## Docker Compose
 
-Default stack: PostgreSQL, Redis, API, and web. `docker compose --profile realtime up` also starts LiveKit. TURN and monitoring profiles still print a notice and are not real services.
+Default stack: PostgreSQL, Redis, API, worker, and web. `docker compose --profile realtime up` also starts LiveKit. `docker compose --profile observability up` starts Prometheus and Grafana. The TURN profile still prints a notice. `docker-compose.production.yml` is a TLS stack and is not a live deploy. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ```bash
 docker compose up --build

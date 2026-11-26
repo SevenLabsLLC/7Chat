@@ -10,6 +10,7 @@ import type { ApiEnv } from "@7chat/config";
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../auth/auth.guard";
 import { API_ENV } from "../env";
+import { throwIfRedisRateLimitUnavailable } from "../redis/rate-limit";
 import { RedisService } from "../redis/redis.service";
 
 @Injectable()
@@ -64,6 +65,7 @@ async function limit(
   const result = await redis.hit(`${prefix}:${userId}`, max, windowSec);
   response.setHeader("X-RateLimit-Limit", String(max));
   response.setHeader("X-RateLimit-Remaining", String(result.remaining));
+  throwIfRedisRateLimitUnavailable(result);
   if (!result.allowed) {
     response.setHeader("Retry-After", String(windowSec));
     throw new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);

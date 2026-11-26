@@ -3,6 +3,7 @@ import { ApiError } from "@7chat/sdk";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { OfflineNotice, SkipLink } from "@/components/a11y/Chrome";
 import { api } from "@/lib/api";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { RegisterPage } from "@/pages/RegisterPage";
@@ -14,7 +15,10 @@ import { useSession } from "@/stores/session";
 
 export function App() {
   return (
-    <SessionGate>
+    <>
+      <SkipLink />
+      <OfflineNotice />
+      <SessionGate>
       <Routes>
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -37,7 +41,8 @@ export function App() {
         <Route path="/c/:communityId/channels/:channelId" element={<RequireAuth><Workspace /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </SessionGate>
+      </SessionGate>
+    </>
   );
 }
 
@@ -61,20 +66,25 @@ function SessionGate({ children }: { children: React.ReactNode }) {
 
   if (query.isLoading) {
     return (
-      <div className="grid min-h-dvh place-items-center text-sm text-muted">
-        <p>Opening 7Chat…</p>
-      </div>
+      <main id="main" tabIndex={-1} className="grid min-h-dvh place-items-center text-sm text-muted outline-none">
+        <p role="status">Opening 7Chat…</p>
+      </main>
     );
   }
 
   if (query.isError) {
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
     return (
-      <div className="grid min-h-dvh place-items-center px-6 text-center">
+      <main id="main" tabIndex={-1} className="grid min-h-dvh place-items-center px-6 text-center outline-none">
         <div>
-          <p className="text-lg font-medium">The API did not answer.</p>
-          <p className="mt-2 text-sm text-muted">Start the API and refresh. This screen is not a signed-in shell.</p>
+          <p className="text-lg font-medium">{offline ? "You are offline." : "The API did not answer."}</p>
+          <p className="mt-2 text-sm text-muted">
+            {offline
+              ? "The cached shell can open. Messages, sign-in, and voice need a connection. This screen is not a signed-in shell."
+              : "Start the API and refresh. This screen is not a signed-in shell."}
+          </p>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -85,9 +95,9 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   const status = useSession((state) => state.status);
   if (status === "unknown") {
     return (
-      <div className="grid min-h-dvh place-items-center text-sm text-muted">
-        <p>Opening 7Chat…</p>
-      </div>
+      <main id="main" tabIndex={-1} className="grid min-h-dvh place-items-center text-sm text-muted outline-none">
+        <p role="status">Opening 7Chat…</p>
+      </main>
     );
   }
   if (status !== "authenticated") return <Navigate to="/sign-in" replace />;

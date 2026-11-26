@@ -16,7 +16,17 @@ Errors look like:
 { "status": "ok", "checks": { "database": "up", "redis": "up" } }
 ```
 
-`503` when Postgres is unreachable. Redis being down does not fail the check; `checks.redis` is `down`.
+`503` when Postgres is unreachable. Redis being down does not fail the check; `checks.redis` is `down`. The response sends `Cache-Control: no-store`.
+
+## Metrics
+
+`GET /api/v1/metrics`
+
+Prometheus text for this process. It reports `7chat_dependency_up`, `7chat_http_requests_total` by method and status class, and `7chat_process_resident_bytes`. Paths, user ids, and connection strings are not labels. The route is not authenticated. `docker-compose.production.yml` returns 404 for it on the public edge. A Redis outage does not change the HTTP status; the redis gauge is `0`.
+
+Other API responses send `Cache-Control: private, no-store`.
+
+When `RATE_LIMIT_REQUIRE_REDIS=true` and Redis is down, auth, messages, uploads, search, voice tokens, moderation, reports, slash-command polls, and webhook posts return `503` with message `Rate limits are unavailable because Redis is down`. The default is `false`, which keeps the process-local counter.
 
 ## Auth that works
 
