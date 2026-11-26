@@ -150,6 +150,16 @@ function CommunitySidebar({ communityId, channelId }: { communityId: string; cha
           <button type="button" className="text-accent" onClick={() => navigate(`/search?communityId=${communityId}&scope=community`)}>
             Search
           </button>
+          {permissions.has("ModerateMembers") ? (
+            <button type="button" className="text-accent" onClick={() => navigate(`/c/${communityId}/moderation`)}>
+              Moderation
+            </button>
+          ) : null}
+          {permissions.has("ViewAuditLog") ? (
+            <button type="button" className="text-accent" onClick={() => navigate(`/c/${communityId}/audit`)}>
+              Audit log
+            </button>
+          ) : null}
           {permissions.has("ManageChannels") ? (
             <>
               <button type="button" className="text-accent" onClick={() => setCreating("channel")}>

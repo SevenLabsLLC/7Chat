@@ -3,6 +3,7 @@ import { Permission } from "@7chat/permissions";
 import type { ForumPostDetail, ForumPostView } from "@7chat/types";
 import type { CreateForumPostInput, CreateForumReplyInput } from "@7chat/validation";
 import { AccessService } from "../access/access.service";
+import { ModerationService } from "../moderation/moderation.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { UsersService } from "../users/users.service";
 
@@ -12,6 +13,7 @@ export class ForumsService {
     private readonly prisma: PrismaService,
     private readonly access: AccessService,
     private readonly users: UsersService,
+    private readonly moderation: ModerationService,
   ) {}
 
   async list(userId: string, channelId: string): Promise<{ posts: ForumPostView[] }> {
@@ -72,7 +74,8 @@ export class ForumsService {
   }
 
   async create(userId: string, channelId: string, input: CreateForumPostInput): Promise<ForumPostDetail> {
-    await this.requireForum(userId, channelId, "write");
+    const channel = await this.requireForum(userId, channelId, "write");
+    await this.moderation.assertForumPost(userId, channel.channel.communityId, channelId, `${input.title}\n${input.content}`);
     const post = await this.prisma.forumPost.create({
       data: { channelId, authorId: userId, title: input.title, content: input.content },
     });
@@ -80,7 +83,8 @@ export class ForumsService {
   }
 
   async reply(userId: string, channelId: string, postId: string, input: CreateForumReplyInput) {
-    await this.requireForum(userId, channelId, "write");
+    const channel = await this.requireForum(userId, channelId, "write");
+    await this.moderation.assertForumPost(userId, channel.channel.communityId, channelId, input.content);
     const post = await this.prisma.forumPost.findFirst({ where: { id: postId, channelId }, select: { id: true } });
     if (!post) throw new NotFoundException("Post not found");
     await this.prisma.forumReply.create({

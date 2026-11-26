@@ -12,6 +12,7 @@ import { NotificationsPanel } from "@/components/panels/NotificationsPanel";
 import { ProfilePanel } from "@/components/panels/ProfilePanel";
 import { SearchPanel } from "@/components/panels/SearchPanel";
 import { SettingsPanel } from "@/components/panels/SettingsPanel";
+import { AuditPanel, ModerationPanel } from "@/components/moderation/ModerationPanels";
 import { StatusDot, statusLabel } from "@/components/people/StatusDot";
 import { CommunityRail } from "@/components/shell/CommunityRail";
 import { MemberList } from "@/components/shell/MemberList";
@@ -104,6 +105,10 @@ function WorkspaceBody() {
     main = <ProfilePanel />;
   } else if (communityId && windowPath(`/c/${communityId}/settings`)) {
     main = <SettingsPanel communityId={communityId} />;
+  } else if (communityId && windowPath(`/c/${communityId}/moderation`)) {
+    main = <ModerationPanel communityId={communityId} />;
+  } else if (communityId && windowPath(`/c/${communityId}/audit`)) {
+    main = <AuditPanel communityId={communityId} />;
   } else if (conversationId) {
     main = conversation.isError ? (
       <p className="px-4 py-6 text-sm text-danger">{errorText(conversation.error, "This conversation is not available.")}</p>

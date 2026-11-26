@@ -11,7 +11,8 @@ Implemented when the tests are green:
 - Profiles, friends, communities, roles, channel overrides, text, forum channels, direct messages, and group conversations
 - Attachments (local disk, or S3 when configured), reactions, threads, Postgres message search, in-app notifications, polls, and bookmarks
 - Email verification and password reset through BullMQ and `apps/worker`
-- Staff admin routes and `apps/admin`
+- Staff admin routes and `apps/admin`, including the report queue and cross-community audit list
+- Warnings, timeouts, kicks, bans, unbans, one appeal per ban, text-channel slow mode, a community keyword list, message and user reports, and an audit log. Keyword matching is a list, not a machine-learning moderator
 - A JVM bearer client in `apps/android`. There is no APK
 - Socket.IO in `apps/api`, authenticated with the same session. Presence in Redis
 - Zod validation, CORS allowlist, auth, message, upload, search, and voice-token rate limits
@@ -27,7 +28,7 @@ Not implemented, even if a file or route exists:
 - Browser push, notification email, and quiet-hour enforcement. The preference fields exist and are not applied
 - A separate gateway process (`apps/gateway` prints a status and exits)
 - TURN and Grafana
-- Moderation actions and bots
+- Bots and slash commands. Community moderation is implemented. The keyword list is not machine-learning moderation, and reports are not a trust-and-safety case system
 - End-to-end encryption. Do not add copy that claims it
 
 If you add a feature, update [ROADMAP.md](ROADMAP.md) and [API.md](API.md) to match what a request actually does.

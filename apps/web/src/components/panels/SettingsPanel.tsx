@@ -17,6 +17,7 @@ const BITS: PermissionName[] = [
   "ManageRoles",
   "ManageCommunity",
   "ModerateMembers",
+  "ViewAuditLog",
   "Administrator",
 ];
 

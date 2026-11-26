@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — Milestone 5 moderation
+
+- Community warnings, timeouts, kicks, bans, unbans, and one appeal per ban. Accepting an appeal lifts the ban. A timed-out member cannot send in that community. Tests cover the send refusal, ban rejoin refusal, non-moderator 403, owner protection, and the appeal.
+- Slow mode on text channels, enforced on the server. A community keyword list blocks a matching message and audits the attempt. This is not machine-learning moderation.
+- Members can report a message or a user. Staff can list reports and mark them reviewed. That queue is not a trust-and-safety case system.
+- Community audit log for those actions, readable with `ViewAuditLog`. Staff can read a cross-community audit list in `apps/admin`, next to the existing account list and session revoke.
+- Moderation writes and reports are rate limited. A member cannot grant a role permission they do not hold. TOTP is still not implemented, so the staff app does not claim admin MFA. Messages are not end-to-end encrypted.
+
 ## 0.4.0 — Milestone 4 voice and video
 
 - LiveKit room tokens for voice channels, direct calls, and group calls. The API secret stays on the server. Token requests are rate limited. A non-member, a member without `ViewChannel`, and a revoked session do not receive a token.

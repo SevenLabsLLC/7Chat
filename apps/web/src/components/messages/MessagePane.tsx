@@ -650,6 +650,7 @@ function MessageRow({
           <button type="button" className="hover:text-foreground" onClick={onBookmark}>
             {message.bookmarked ? "Unsave" : "Save"}
           </button>
+          {!mine ? <ReportMessage messageId={message.id} /> : null}
           {mine ? (
             <button type="button" className="hover:text-foreground" onClick={onEdit}>
               Edit
@@ -663,6 +664,51 @@ function MessageRow({
         </div>
       ) : null}
     </article>
+  );
+}
+
+function ReportMessage({ messageId }: { messageId: string }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  if (sent) return <span className="text-accent">Reported</span>;
+  if (!open) {
+    return (
+      <button type="button" className="hover:text-foreground" onClick={() => setOpen(true)}>
+        Report
+      </button>
+    );
+  }
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError(null);
+        void api
+          .createReport({ targetType: "message", messageId, reason })
+          .then(() => {
+            setSent(true);
+            setOpen(false);
+          })
+          .catch((caught: unknown) => setError(errorText(caught, "The report was not filed.")));
+      }}
+    >
+      <input
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+        aria-label="Report reason"
+        placeholder="Reason"
+        maxLength={500}
+        className="h-7 rounded-md border bg-surface px-2 text-xs text-foreground"
+      />
+      <button type="submit" className="hover:text-foreground" disabled={reason.trim().length === 0}>
+        Send report
+      </button>
+      {error ? <span className="text-danger">{error}</span> : null}
+    </form>
   );
 }
 

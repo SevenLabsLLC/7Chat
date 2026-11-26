@@ -10,6 +10,7 @@ import { ForumsModule } from "./forums/forums.module";
 import { FriendsModule } from "./friends/friends.module";
 import { HealthModule } from "./health/health.module";
 import { MessagesModule } from "./messages/messages.module";
+import { ModerationModule } from "./moderation/moderation.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { PollsModule } from "./polls/polls.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -51,6 +52,7 @@ export class AppModule {
         FriendsModule,
         NotificationsModule,
         MessagesModule,
+        ModerationModule,
         CommunitiesModule,
         AttachmentsModule,
         ReactionsModule,

@@ -9,7 +9,8 @@ export type PermissionName =
   | "ModerateMembers"
   | "Administrator"
   | "ViewChannel"
-  | "CreateInvite";
+  | "CreateInvite"
+  | "ViewAuditLog";
 
 export interface PublicUser {
   id: string;
@@ -123,6 +124,8 @@ export interface ChannelSummary {
   conversationId: string;
   unreadCount: number;
   restricted: boolean;
+  /** Seconds a member must wait between messages in a text channel. 0 means off. */
+  slowModeSeconds: number;
 }
 
 export interface CommunityDetail {
@@ -188,6 +191,8 @@ export interface MemberSummary {
   user: PublicProfile;
   roleIds: string[];
   owner: boolean;
+  /** Active timeout end, or null when the member can send. */
+  timeoutUntil: string | null;
 }
 
 export interface InviteSummary {
@@ -416,4 +421,94 @@ export interface BookmarkListItem {
   channelId: string | null;
   conversationId: string;
   savedAt: string;
+}
+
+export type AuditAction =
+  | "member_warn"
+  | "member_timeout"
+  | "member_kick"
+  | "member_ban"
+  | "member_unban"
+  | "ban_rejoin_blocked"
+  | "ban_appeal_submit"
+  | "ban_appeal_accept"
+  | "ban_appeal_deny"
+  | "slow_mode_update"
+  | "keyword_add"
+  | "keyword_remove"
+  | "keyword_block"
+  | "report_create"
+  | "report_review";
+
+export interface WarningView {
+  id: string;
+  communityId: string;
+  communityName: string;
+  userId: string;
+  username: string;
+  actorId: string;
+  actorUsername: string;
+  reason: string;
+  createdAt: string;
+}
+
+export interface BanView {
+  id: string;
+  communityId: string;
+  communityName: string;
+  userId: string;
+  username: string;
+  reason: string;
+  createdAt: string;
+  appeal: { id: string; status: "open" | "accepted" | "denied"; body: string } | null;
+}
+
+export interface AppealView {
+  id: string;
+  banId: string;
+  communityId: string;
+  userId: string;
+  username: string;
+  body: string;
+  status: "open" | "accepted" | "denied";
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface KeywordView {
+  id: string;
+  communityId: string;
+  phrase: string;
+  createdAt: string;
+}
+
+export interface AuditEventView {
+  id: string;
+  communityId: string | null;
+  communityName: string | null;
+  actorId: string;
+  actorUsername: string;
+  action: AuditAction;
+  targetUserId: string | null;
+  targetUsername: string | null;
+  channelId: string | null;
+  messageId: string | null;
+  summary: string;
+  createdAt: string;
+}
+
+export interface ReportView {
+  id: string;
+  reporterId: string;
+  reporterUsername: string;
+  communityId: string | null;
+  communityName: string | null;
+  targetType: "message" | "user";
+  messageId: string | null;
+  targetUserId: string | null;
+  targetUsername: string | null;
+  reason: string;
+  status: "open" | "reviewed";
+  createdAt: string;
+  reviewedAt: string | null;
 }

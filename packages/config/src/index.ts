@@ -67,6 +67,10 @@ export const apiEnvSchema = z.object({
   ),
   VOICE_TOKEN_RATE_LIMIT_MAX: intWithDefault(30),
   VOICE_TOKEN_RATE_LIMIT_WINDOW_SECONDS: intWithDefault(60),
+  MODERATION_RATE_LIMIT_MAX: intWithDefault(30),
+  MODERATION_RATE_LIMIT_WINDOW_SECONDS: intWithDefault(60),
+  REPORT_RATE_LIMIT_MAX: intWithDefault(10),
+  REPORT_RATE_LIMIT_WINDOW_SECONDS: intWithDefault(60),
   ATTACHMENT_MAX_BYTES: intWithDefault(8 * 1024 * 1024),
   /// local writes under UPLOAD_DIR. s3 requires the S3_* settings below.
   STORAGE_DRIVER: z.preprocess(

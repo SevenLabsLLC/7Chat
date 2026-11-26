@@ -1,8 +1,11 @@
 import type {
   AdminCommunityRow,
   AdminUserRow,
+  AppealView,
   ApiErrorBody,
+  AuditEventView,
   AuthSession,
+  BanView,
   CommunityDetail,
   CommunitySummary,
   CommunityVoiceRoster,
@@ -10,6 +13,7 @@ import type {
   ConversationSummary,
   FriendList,
   InviteSummary,
+  KeywordView,
   MemberSummary,
   AttachmentView,
   BookmarkListItem,
@@ -23,13 +27,17 @@ import type {
   PublicProfile,
   PublicUser,
   ReactionSummary,
+  ReportView,
   RoleSummary,
   SearchHit,
   VoiceRoster,
   VoiceTokenResponse,
+  WarningView,
 } from "@7chat/types";
 import type {
   AssignRolesInput,
+  AppealBodyInput,
+  BanMemberInput,
   CreateChannelInput,
   CreateCommunityInput,
   CreateConversationInput,
@@ -38,7 +46,10 @@ import type {
   CreateInviteInput,
   CreateMessageInput,
   CreatePollInput,
+  CreateReportInput,
   EmailVerificationConfirmInput,
+  KeywordInput,
+  KickMemberInput,
   LoginInput,
   NotificationPreferenceInput,
   PasswordResetConfirmInput,
@@ -46,11 +57,15 @@ import type {
   RegisterInput,
   ReplaceOverridesInput,
   RoleBodyInput,
+  SlowModeInput,
+  TimeoutMemberInput,
+  UnbanMemberInput,
   UpdateChannelInput,
   UpdateCommunityInput,
   UpdateProfileInput,
   UpdateRoleInput,
   VoiceStateInput,
+  WarnMemberInput,
 } from "@7chat/validation";
 
 export interface SevenChatClientOptions {
@@ -133,6 +148,110 @@ export class SevenChatClient {
 
   revokeUserSessions(userId: string): Promise<{ ok: true; revoked: number }> {
     return this.request(`/api/v1/admin/users/${userId}/revoke-sessions`, { method: "POST" });
+  }
+
+  adminReports(): Promise<{ reports: ReportView[] }> {
+    return this.request("/api/v1/admin/reports");
+  }
+
+  reviewReport(reportId: string): Promise<ReportView> {
+    return this.request(`/api/v1/admin/reports/${reportId}/review`, { method: "POST" });
+  }
+
+  adminAudit(): Promise<{ events: AuditEventView[] }> {
+    return this.request("/api/v1/admin/audit");
+  }
+
+  myWarnings(): Promise<{ warnings: WarningView[] }> {
+    return this.request("/api/v1/moderation/warnings");
+  }
+
+  myBans(): Promise<{ bans: BanView[] }> {
+    return this.request("/api/v1/moderation/bans");
+  }
+
+  warnMember(communityId: string, input: WarnMemberInput): Promise<WarningView> {
+    return this.request(`/api/v1/communities/${communityId}/warnings`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  timeoutMember(communityId: string, input: TimeoutMemberInput): Promise<{ until: string }> {
+    return this.request(`/api/v1/communities/${communityId}/timeouts`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  kickMember(communityId: string, input: KickMemberInput): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/kicks`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  banMember(communityId: string, input: BanMemberInput): Promise<{ id: string }> {
+    return this.request(`/api/v1/communities/${communityId}/bans`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  unbanMember(communityId: string, input: UnbanMemberInput): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/unbans`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  submitAppeal(communityId: string, input: AppealBodyInput): Promise<AppealView> {
+    return this.request(`/api/v1/communities/${communityId}/appeals`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  appeals(communityId: string): Promise<{ appeals: AppealView[] }> {
+    return this.request(`/api/v1/communities/${communityId}/appeals`);
+  }
+
+  acceptAppeal(communityId: string, appealId: string): Promise<AppealView> {
+    return this.request(`/api/v1/communities/${communityId}/appeals/${appealId}/accept`, { method: "POST" });
+  }
+
+  denyAppeal(communityId: string, appealId: string): Promise<AppealView> {
+    return this.request(`/api/v1/communities/${communityId}/appeals/${appealId}/deny`, { method: "POST" });
+  }
+
+  setSlowMode(communityId: string, channelId: string, input: SlowModeInput): Promise<{ seconds: number }> {
+    return this.request(`/api/v1/communities/${communityId}/channels/${channelId}/slow-mode`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  }
+
+  keywords(communityId: string): Promise<{ keywords: KeywordView[] }> {
+    return this.request(`/api/v1/communities/${communityId}/keywords`);
+  }
+
+  addKeyword(communityId: string, input: KeywordInput): Promise<KeywordView> {
+    return this.request(`/api/v1/communities/${communityId}/keywords`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  removeKeyword(communityId: string, keywordId: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/communities/${communityId}/keywords/${keywordId}`, { method: "DELETE" });
+  }
+
+  communityAudit(communityId: string): Promise<{ events: AuditEventView[] }> {
+    return this.request(`/api/v1/communities/${communityId}/audit`);
+  }
+
+  createReport(input: CreateReportInput): Promise<ReportView> {
+    return this.request("/api/v1/reports", { method: "POST", body: JSON.stringify(input) });
   }
 
   updateProfile(input: UpdateProfileInput): Promise<PublicUser> {

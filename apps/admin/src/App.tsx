@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { ApiError, SevenChatClient } from "@7chat/sdk";
-import type { AdminCommunityRow, AdminUserRow, PublicUser } from "@7chat/types";
+import type { AdminCommunityRow, AdminUserRow, AuditEventView, PublicUser, ReportView } from "@7chat/types";
 import { loginSchema } from "@7chat/validation";
 import { useEffect, useState } from "react";
 
@@ -118,15 +118,24 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: PublicUser) => void }) {
 function Desk({ user, onSignOut }: { user: PublicUser; onSignOut: () => void }) {
   const [users, setUsers] = useState<AdminUserRow[] | null>(null);
   const [communities, setCommunities] = useState<AdminCommunityRow[] | null>(null);
+  const [reports, setReports] = useState<ReportView[] | null>(null);
+  const [events, setEvents] = useState<AuditEventView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   async function load() {
     setError(null);
     try {
-      const [userPage, communityPage] = await Promise.all([api.adminUsers(), api.adminCommunities()]);
+      const [userPage, communityPage, reportPage, auditPage] = await Promise.all([
+        api.adminUsers(),
+        api.adminCommunities(),
+        api.adminReports(),
+        api.adminAudit(),
+      ]);
       setUsers(userPage.users);
       setCommunities(communityPage.communities);
+      setReports(reportPage.reports);
+      setEvents(auditPage.events);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Staff data could not be loaded.");
     }
@@ -141,7 +150,8 @@ function Desk({ user, onSignOut }: { user: PublicUser; onSignOut: () => void }) 
       <header style={{ display: "flex", justifyContent: "space-between", gap: "1rem", alignItems: "center" }}>
         <div>
           <h1 style={{ marginBottom: 0 }}>7Chat staff</h1>
-          <p className="muted">Signed in as {user.username}. This list is the latest 100 rows.</p>
+          <p className="muted">Signed in as {user.username}. Lists show the latest 100 rows.</p>
+          <p className="muted">Staff access is the server staff flag. TOTP is not implemented, so this app does not claim admin MFA.</p>
         </div>
         <button
           className="secondary"
@@ -225,6 +235,89 @@ function Desk({ user, onSignOut }: { user: PublicUser; onSignOut: () => void }) 
                   <td>{row.visibility}</td>
                   <td>{row.ownerUsername}</td>
                   <td>{row.memberCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+      </section>
+      <section>
+        <h2>Reports</h2>
+        <p className="muted">A queue of message and user reports. Marking one reviewed does not open a case file.</p>
+        {reports === null ? <p className="muted">Loading reports…</p> : null}
+        {reports && reports.length === 0 ? <p className="muted">No reports.</p> : null}
+        {reports && reports.length > 0 ? (
+          <table>
+            <thead>
+              <tr>
+                <th>Report</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {reports.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    {row.targetType} by {row.reporterUsername}
+                    <div className="muted">
+                      {row.targetUsername ? `@${row.targetUsername}` : "No target"}
+                      {row.communityName ? ` · ${row.communityName}` : ""}
+                    </div>
+                  </td>
+                  <td>{row.reason}</td>
+                  <td>{row.status}</td>
+                  <td>
+                    {row.status === "open" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void api
+                            .reviewReport(row.id)
+                            .then(() => load())
+                            .catch((caught: unknown) => {
+                              setError(caught instanceof ApiError ? caught.message : "The report was not updated.");
+                            });
+                        }}
+                      >
+                        Mark reviewed
+                      </button>
+                    ) : (
+                      <span className="muted">Reviewed</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+      </section>
+      <section>
+        <h2>Audit log</h2>
+        <p className="muted">Cross-community events. Community members with the audit permission see only their community.</p>
+        {events === null ? <p className="muted">Loading audit events…</p> : null}
+        {events && events.length === 0 ? <p className="muted">No audit events.</p> : null}
+        {events && events.length > 0 ? (
+          <table>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Action</th>
+                <th>Community</th>
+                <th>Summary</th>
+              </tr>
+            </thead>
+            <tbody>
+              {events.map((row) => (
+                <tr key={row.id}>
+                  <td>{new Date(row.createdAt).toLocaleString()}</td>
+                  <td>{row.action}</td>
+                  <td>{row.communityName ?? "—"}</td>
+                  <td>
+                    {row.summary}
+                    <div className="muted">{row.actorUsername}</div>
+                  </td>
                 </tr>
               ))}
             </tbody>
