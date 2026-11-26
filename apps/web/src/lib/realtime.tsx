@@ -1,7 +1,19 @@
-import type { MessageView, PollUpdateEvent, ReactionUpdateEvent, RealtimePresenceEvent, RealtimeTypingEvent, ThreadUpdateEvent, VoiceChangedEvent } from "@7chat/types";
+import type { MessageView, NotificationView, PollUpdateEvent, ReactionUpdateEvent, RealtimePresenceEvent, RealtimeTypingEvent, ThreadUpdateEvent, VoiceChangedEvent } from "@7chat/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { io, type Socket } from "socket.io-client";
+import {
+  browserAlertGate,
+  considerDirectMessageAlert,
+  considerMentionAlert,
+  loadConversationAlertFacts,
+  presentBrowserAlert,
+  readBrowserAlertsEnabled,
+  readNotificationPermission,
+  type BrowserAlert,
+} from "@/lib/browser-alerts";
+import { api } from "@/lib/api";
 import { appendMessage, patchMessage, patchPoll, patchReactions, patchThread, tombstoneMessage } from "@/lib/messages";
 import { settleFromCache, usePending } from "@/lib/pending";
 import { useSession } from "@/stores/session";
@@ -18,9 +30,22 @@ export function useRealtime() {
   return useContext(RealtimeContext);
 }
 
+function liveAlertGate() {
+  const notification = typeof Notification === "undefined" ? undefined : Notification;
+  return browserAlertGate({
+    enabled: readBrowserAlertsEnabled(typeof localStorage === "undefined" ? undefined : localStorage),
+    permission: readNotificationPermission(notification),
+    pageHidden: typeof document !== "undefined" && document.visibilityState === "hidden",
+    status: useSession.getState().user?.status,
+  });
+}
+
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const userId = useSession((state) => state.user?.id);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const openAlert = useRef<(path: string) => void>(() => undefined);
+  openAlert.current = (path) => navigate(path);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
 
@@ -71,12 +96,29 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
     });
     next.on("disconnect", () => setConnected(false));
+    const claimedAlerts = new Set<string>();
+    const showAlert = (alert: BrowserAlert) => {
+      if (typeof Notification === "undefined") return;
+      try {
+        presentBrowserAlert(alert, (path) => openAlert.current(path), (title, options) => new Notification(title, options));
+      } catch {
+        // The browser can revoke permission after the gate check. The in-app list still updates.
+      }
+    };
     next.on("message:create", (payload: { message: MessageView }) => {
       afterCatchup(() => {
         appendMessage(queryClient, payload.message);
         usePending.getState().settle(payload.message, userId);
         void queryClient.invalidateQueries({ queryKey: ["conversations"] });
         void queryClient.invalidateQueries({ queryKey: ["community"] });
+        void considerDirectMessageAlert({
+          message: payload.message,
+          selfId: userId,
+          gate: liveAlertGate(),
+          claimed: claimedAlerts,
+          loadFacts: (conversationId) => loadConversationAlertFacts(queryClient, conversationId, (id) => api.conversation(id)),
+          show: showAlert,
+        });
       });
     });
     next.on("message:update", (payload: { message: MessageView }) => {
@@ -97,8 +139,15 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         void queryClient.invalidateQueries({ queryKey: ["threads"] });
       });
     });
-    next.on("notification:create", () => {
+    next.on("notification:create", (payload: { notification?: NotificationView }) => {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      if (!payload?.notification) return;
+      considerMentionAlert({
+        notification: payload.notification,
+        gate: liveAlertGate(),
+        claimed: claimedAlerts,
+        show: showAlert,
+      });
     });
     next.on("voice:changed", (_payload: VoiceChangedEvent) => {
       void queryClient.invalidateQueries({ queryKey: ["voice"] });

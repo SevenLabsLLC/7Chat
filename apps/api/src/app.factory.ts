@@ -62,7 +62,7 @@ export async function createApp(env: ApiEnv): Promise<INestApplication> {
     const config = new DocumentBuilder()
       .setTitle("7Chat API")
       .setDescription(
-        "7Chat HTTP API. Communities, text, attachments, reactions, threads, Postgres message search, in-app notifications, forum channels, polls, bookmarks, moderation, email verification, password reset, profile and community images, and staff admin routes. Socket.IO is served by this process at /socket.io. Mail is queued for the worker. Uploaded files are not malware-scanned. Keyword filtering is a list, not a machine-learning moderator. TOTP and WebAuthn return 501. Browser push and notification email are not sent. Messages are not end-to-end encrypted.",
+        "7Chat HTTP API. Communities, text, attachments, reactions, threads, Postgres message search, in-app notifications, forum channels, polls, bookmarks, moderation, email verification, password reset, profile and community images, and staff admin routes. Socket.IO is served by this process at /socket.io. Mail is queued for the worker. Uploaded files are not malware-scanned. Keyword filtering is a list, not a machine-learning moderator. TOTP and WebAuthn return 501. Web push and notification email are not sent. A hidden browser tab may show a local notification after the user allows it on the notifications page. Messages are not end-to-end encrypted.",
       )
       .setVersion("0.7.0")
       .addBearerAuth()

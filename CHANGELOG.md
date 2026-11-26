@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Browser alerts
+
+- The notifications page can turn on browser alerts. Permission is requested from that button, not when the app loads.
+- A hidden tab alerts for a mention and for a direct message. Mute and Do not disturb apply. Quiet hours are still not applied. Replies, friend requests, group messages, and plain thread replies do not raise a browser alert.
+- The alert is the page Notification API. The service worker does not cache message text and does not subscribe to push. No push service and no new key. This is not deployed.
+
 ## Unreleased — Quick switcher
 
 - Ctrl+K or ⌘K opens a jump list of communities, channels, and direct or group conversations the signed-in user can already open. It uses the existing lists. A private channel the caller cannot view is left out.

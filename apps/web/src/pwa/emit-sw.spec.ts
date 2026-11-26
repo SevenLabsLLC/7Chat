@@ -9,6 +9,9 @@ describe("shell service worker source", () => {
     expect(source).toContain(cacheDecision.toString());
     expect(source).toContain("cache.match(request.url)");
     expect(source).not.toContain("/api/v1/auth");
+    expect(source).not.toContain("showNotification");
+    expect(source).not.toContain('addEventListener("push"');
+    expect(source).not.toContain("notification");
   });
 
   it("lists the shell and build files without the worker script", () => {

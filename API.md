@@ -202,7 +202,7 @@ Each message also returns `attachments`, `reactions`, `poll`, `thread`, and `boo
 
 `POST /api/v1/conversations/:id/read` with optional `{ "messageId" }` moves the read cursor. Unread counts are messages from other people after that cursor. Thread conversations use the same route and the same read-state rows.
 
-`PUT /api/v1/conversations/:id/mute` with `{ "muted": true | false }` stores a per-conversation mute. A mute suppresses mention and reply notifications for that conversation and for threads started from its messages. It does not hide the messages. `GET` conversation includes `muted`.
+`PUT /api/v1/conversations/:id/mute` with `{ "muted": true | false }` stores a per-conversation mute. A mute suppresses mention and reply notifications for that conversation and for threads started from its messages. The web client's browser alert for that direct message uses the same mute flag. It does not hide the messages. `GET` conversation includes `muted`.
 
 A caller who is not a member of a direct or group conversation gets 403. A caller who cannot view a channel gets 403, including a member of the community who lacks `ViewChannel`.
 
@@ -255,6 +255,8 @@ Results are only messages in conversations the caller can read: channels where t
 `POST /api/v1/notifications/:id/read` marks one. `POST /api/v1/notifications/read` marks all.
 
 `GET /api/v1/notifications/preferences` and `PATCH` with `quietHoursStart`, `quietHoursEnd`, and `quietHoursZone` (minutes from midnight, or null). The response always includes `quietHoursEnforced: false`, `email: "not_implemented"`, and `browserPush: "not_implemented"`. A `PushSubscription` table exists and nothing writes it. No push service is called and no email is sent.
+
+The web app can show a browser notification while that tab is hidden. A `notification:create` event whose kind is `mention` alerts for a mention. A `message:create` event alerts for a direct message from someone else. The notifications page is the only control that calls `Notification.requestPermission`. Loading the app does not ask. A profile status of `dnd` suppresses the alert. A muted direct message does not alert. Replies and friend requests stay in the in-app list. The alert is created with the page `Notification` constructor. The service worker does not receive the message text, does not cache it, and does not subscribe to push. `browserPush` stays `not_implemented`. Quiet hours stay unenforced. Closing the tab stops the alerts. No push key is added.
 
 ## Forums
 
