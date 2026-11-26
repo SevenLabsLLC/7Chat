@@ -485,6 +485,10 @@ export class SevenChatClient {
     return this.request(`/api/v1/conversations/${id}`);
   }
 
+  mentionCandidates(id: string): Promise<{ people: PublicProfile[] }> {
+    return this.request(`/api/v1/conversations/${id}/mention-candidates`);
+  }
+
   messages(id: string, query: { cursor?: string; limit?: number } = {}): Promise<MessagePage> {
     const params = new URLSearchParams();
     if (query.cursor) params.set("cursor", query.cursor);

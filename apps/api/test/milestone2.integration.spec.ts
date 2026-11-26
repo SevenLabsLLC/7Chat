@@ -73,6 +73,23 @@ describe("milestone 2 communities and text", () => {
       .send({ content: "nope" })
       .expect(403);
 
+    const generalPeople = await authed(users.member.token)
+      .get(`/api/v1/conversations/${generalId}/mention-candidates`)
+      .expect(200);
+    const generalNames = generalPeople.body.people.map((person: { username: string }) => person.username);
+    expect(generalNames).toContain(users.owner.username);
+    expect(generalNames).toContain(users.member.username);
+    expect(generalNames).not.toContain(users.outsider.username);
+
+    const secretPeople = await authed(users.owner.token)
+      .get(`/api/v1/conversations/${secretId}/mention-candidates`)
+      .expect(200);
+    const secretNames = secretPeople.body.people.map((person: { username: string }) => person.username);
+    expect(secretNames).toContain(users.owner.username);
+    expect(secretNames).not.toContain(users.member.username);
+    await authed(users.member.token).get(`/api/v1/conversations/${secretId}/mention-candidates`).expect(403);
+    await authed(users.outsider.token).get(`/api/v1/conversations/${generalId}/mention-candidates`).expect(403);
+
     await authed(users.member.token).get(`/api/v1/conversations/${secretId}/messages`).expect(403);
     await authed(users.member.token)
       .post(`/api/v1/conversations/${secretId}/messages`)
@@ -200,6 +217,13 @@ describe("milestone 2 communities and text", () => {
       .send({ kind: "dm", username: users.member.username })
       .expect(201);
     await authed(users.outsider.token).get(`/api/v1/conversations/${dm.body.id}/messages`).expect(403);
+    const dmPeople = await authed(users.member.token)
+      .get(`/api/v1/conversations/${dm.body.id}/mention-candidates`)
+      .expect(200);
+    expect(dmPeople.body.people.map((person: { id: string }) => person.id).sort()).toEqual(
+      [users.owner.id, users.member.id].sort(),
+    );
+    await authed(users.outsider.token).get(`/api/v1/conversations/${dm.body.id}/mention-candidates`).expect(403);
     const group = await authed(users.owner.token)
       .post("/api/v1/conversations")
       .send({ kind: "group", usernames: [users.member.username, users.pal.username], name: "Trio" })
@@ -208,6 +232,13 @@ describe("milestone 2 communities and text", () => {
       .post(`/api/v1/conversations/${group.body.id}/messages`)
       .send({ content: "intruder" })
       .expect(403);
+    const groupPeople = await authed(users.owner.token)
+      .get(`/api/v1/conversations/${group.body.id}/mention-candidates`)
+      .expect(200);
+    expect(groupPeople.body.people.map((person: { username: string }) => person.username).sort()).toEqual(
+      [users.owner.username, users.member.username, users.pal.username].sort(),
+    );
+    await authed(users.outsider.token).get(`/api/v1/conversations/${group.body.id}/mention-candidates`).expect(403);
     await authed(users.member.token)
       .post(`/api/v1/conversations/${group.body.id}/messages`)
       .send({ content: "inside" })

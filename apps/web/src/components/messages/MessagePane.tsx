@@ -2,11 +2,15 @@ import type { AttachmentView, MessageView, SlashCommandView } from "@7chat/types
 import { ApiError } from "@7chat/sdk";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from "react";
+import { EmojiPicker } from "@/components/messages/EmojiPicker";
 import { MarkdownBody } from "@/components/messages/MarkdownBody";
+import { MentionSuggestions } from "@/components/messages/MentionSuggestions";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { activeMention, applyMention, insertText } from "@/lib/composer-text";
 import { readDraft, writeDraft, type DraftReply } from "@/lib/drafts";
+import { filterMentionPeople } from "@/lib/mentions";
 import { errorText } from "@/lib/errors";
 import { attachmentUploadName } from "@/lib/files";
 import { appendMessage, applyPoll, patchReactions, setBookmarked } from "@/lib/messages";
@@ -83,6 +87,9 @@ function ConversationView({
   const notices = useTyping((state) => state.notices);
   const parentRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  const emojiPanelRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const anchorRef = useRef<number | null>(null);
   const initialDraft = readDraft(conversationId);
@@ -100,6 +107,12 @@ function ConversationView({
   const [dragging, setDragging] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [commandNotice, setCommandNotice] = useState<string | null>(null);
+  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const [mentionDismissed, setMentionDismissed] = useState<string | null>(null);
+  const mentionListId = useId();
   const sendLock = useRef(false);
   const hydrated = useRef(false);
   const draftRef = useRef(draft);
@@ -116,6 +129,11 @@ function ConversationView({
     queryKey: ["commands", commandsCommunityId],
     queryFn: () => api.communityCommands(commandsCommunityId ?? ""),
     enabled: Boolean(commandsCommunityId),
+  });
+  const mentionQuery = useQuery({
+    queryKey: ["mention-candidates", conversationId],
+    queryFn: () => api.mentionCandidates(conversationId),
+    staleTime: 30_000,
   });
   const [, setTick] = useState(0);
 
@@ -158,6 +176,11 @@ function ConversationView({
     setPollMode(false);
     setFormError(null);
     setCommandNotice(null);
+    setEmojiOpen(false);
+    setPreviewing(false);
+    setMentionDismissed(null);
+    setMentionIndex(0);
+    setSelection({ start: 0, end: 0 });
     hydrated.current = false;
     return () => {
       writeDraft(conversationId, { text: draftRef.current, files: filesRef.current, reply: replyRef.current });
@@ -186,6 +209,31 @@ function ConversationView({
     const timer = window.setInterval(() => setTick((value) => value + 1), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!emojiOpen) return;
+    function onPointer(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (emojiPanelRef.current?.contains(target) || emojiButtonRef.current?.contains(target)) return;
+      setEmojiOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (emojiPanelRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        event.stopPropagation();
+        setEmojiOpen(false);
+        textareaRef.current?.focus();
+      }
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [emojiOpen]);
 
   useLayoutEffect(() => {
     const el = parentRef.current;
@@ -365,6 +413,66 @@ function ConversationView({
     setDraft(value);
     setCommandNotice(null);
     socket?.emit("typing:start", { conversationId });
+  }
+
+  const composerText = threadDraft ? threadText : editing ? editText : draft;
+  const composerRef = useRef(composerText);
+  const selectionRef = useRef(selection);
+  const pendingCaret = useRef<number | null>(null);
+  composerRef.current = composerText;
+  selectionRef.current = selection;
+  useLayoutEffect(() => {
+    const caret = pendingCaret.current;
+    if (caret == null) return;
+    pendingCaret.current = null;
+    const node = textareaRef.current;
+    if (!node) return;
+    const pos = Math.min(caret, node.value.length);
+    node.setSelectionRange(pos, pos);
+  }, [composerText]);
+  const mention = activeMention(composerText, selection.end);
+  const mentionToken = mention ? `${mention.start}:${mention.query}` : null;
+  const mentionMatches = filterMentionPeople(mentionQuery.data?.people ?? [], mention?.query ?? "");
+  const mentionOpen = mention != null && mentionToken !== mentionDismissed;
+  const [trackedMention, setTrackedMention] = useState(mentionToken);
+  if (mentionToken !== trackedMention) {
+    setTrackedMention(mentionToken);
+    setMentionIndex(0);
+  }
+
+  function setComposerText(value: string) {
+    if (threadDraft) setThreadText(value);
+    else if (editing) setEditText(value);
+    else onDraft(value);
+  }
+
+  function rememberSelection(node: HTMLTextAreaElement) {
+    const next = { start: node.selectionStart ?? 0, end: node.selectionEnd ?? 0 };
+    selectionRef.current = next;
+    setSelection(next);
+  }
+
+  function placeCaret(nextValue: string, caret: number) {
+    composerRef.current = nextValue;
+    const next = { start: caret, end: caret };
+    selectionRef.current = next;
+    pendingCaret.current = caret;
+    setComposerText(nextValue);
+    setSelection(next);
+  }
+
+  function insertEmoji(emoji: string) {
+    const range = selectionRef.current;
+    const result = insertText(composerRef.current, range.start, range.end, emoji);
+    placeCaret(result.value, result.caret);
+  }
+
+  function acceptMention(username: string) {
+    const token = mention;
+    if (!token) return;
+    const result = applyMention(composerRef.current, token.start, selectionRef.current.end, username);
+    placeCaret(result.value, result.caret);
+    setMentionDismissed(null);
   }
 
   const typing = notices.filter(
@@ -659,14 +767,75 @@ function ConversationView({
               </ul>
             ) : null}
             {commandNotice ? <p className="mb-2 text-sm text-muted">{commandNotice}</p> : null}
+            {previewing ? (
+              <div className="mb-2 max-h-40 overflow-y-auto rounded-md border bg-surface px-3 py-2" aria-label="Message preview">
+                {composerText.trim() ? <MarkdownBody source={composerText} /> : <p className="text-sm text-muted">Nothing to preview yet.</p>}
+              </div>
+            ) : null}
+            {mentionOpen ? (
+              <MentionSuggestions
+                id={mentionListId}
+                people={mentionMatches}
+                activeIndex={Math.min(mentionIndex, Math.max(mentionMatches.length - 1, 0))}
+                loading={mentionQuery.isLoading}
+                failed={mentionQuery.isError}
+                onHover={setMentionIndex}
+                onPick={(person) => acceptMention(person.username)}
+              />
+            ) : null}
+            <div className="relative">
+              {emojiOpen ? (
+                <div ref={emojiPanelRef} className="absolute bottom-full left-0 right-0 z-20 mb-2" role="dialog" aria-label="Emoji">
+                  <EmojiPicker onPick={insertEmoji} />
+                </div>
+              ) : null}
             <textarea
-              value={threadDraft ? threadText : editing ? editText : draft}
+              ref={textareaRef}
+              value={composerText}
               onChange={(event) => {
-                if (threadDraft) setThreadText(event.target.value);
-                else if (editing) setEditText(event.target.value);
-                else onDraft(event.target.value);
+                setComposerText(event.target.value);
+                rememberSelection(event.target);
               }}
+              onSelect={(event) => rememberSelection(event.currentTarget)}
               onKeyDown={(event) => {
+                const activeIndex = Math.min(mentionIndex, Math.max(mentionMatches.length - 1, 0));
+                if (mentionOpen && event.key === "Escape") {
+                  event.preventDefault();
+                  setMentionDismissed(mentionToken);
+                  return;
+                }
+                if (mentionOpen && mentionMatches.length > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                  event.preventDefault();
+                  const delta = event.key === "ArrowDown" ? 1 : -1;
+                  const next = (activeIndex + delta + mentionMatches.length) % mentionMatches.length;
+                  setMentionIndex(next);
+                  return;
+                }
+                if (
+                  mentionOpen &&
+                  mentionQuery.isLoading &&
+                  mentionMatches.length === 0 &&
+                  event.key === "Enter" &&
+                  !event.shiftKey
+                ) {
+                  event.preventDefault();
+                  return;
+                }
+                if (
+                  mentionOpen &&
+                  mentionMatches.length > 0 &&
+                  ((event.key === "Enter" && !event.shiftKey) || (event.key === "Tab" && !event.shiftKey))
+                ) {
+                  event.preventDefault();
+                  const person = mentionMatches[activeIndex];
+                  if (person) acceptMention(person.username);
+                  return;
+                }
+                if (emojiOpen && event.key === "Escape") {
+                  event.preventDefault();
+                  setEmojiOpen(false);
+                  return;
+                }
                 if (event.key === "Enter" && !event.shiftKey && enterSends) {
                   event.preventDefault();
                   void send();
@@ -684,12 +853,35 @@ function ConversationView({
               placeholder={threadDraft ? "First reply in the thread" : pollMode ? "Poll question" : "Write a message"}
               className="w-full resize-none rounded-md border bg-surface px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={threadDraft ? "Thread reply" : pollMode ? "Poll question" : "Message"}
+              aria-autocomplete="list"
+              aria-controls={mentionOpen ? mentionListId : undefined}
+              aria-expanded={mentionOpen}
+              aria-activedescendant={mentionOpen && mentionMatches.length > 0 ? `${mentionListId}-${Math.min(mentionIndex, mentionMatches.length - 1)}` : undefined}
             />
+            </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
                 <span>{enterSends ? "Enter sends. Shift+Enter adds a line." : "Enter adds a line. Send posts the message."}</span>
                 {dragging ? <span>Drop to attach</span> : null}
                 {uploading > 0 ? <span>Uploading…</span> : null}
+                <button
+                  ref={emojiButtonRef}
+                  type="button"
+                  className="min-h-11 text-accent"
+                  aria-expanded={emojiOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => setEmojiOpen((open) => !open)}
+                >
+                  Emoji
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 text-accent"
+                  aria-pressed={previewing}
+                  onClick={() => setPreviewing((open) => !open)}
+                >
+                  {previewing ? "Hide preview" : "Preview"}
+                </button>
                 {!editing && !threadDraft ? (
                   <>
                     <button type="button" className="min-h-11 text-accent" onClick={() => fileRef.current?.click()}>

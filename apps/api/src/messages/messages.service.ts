@@ -8,8 +8,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { ApiEnv } from "@7chat/config";
-import { Permission, hasPermission } from "@7chat/permissions";
-import type { ConversationDetail, ConversationSummary, MessagePage, MessageView } from "@7chat/types";
+import { Permission, hasPermission, resolveChannelPermissions, type RoleGrant } from "@7chat/permissions";
+import type { ConversationDetail, ConversationSummary, MessagePage, MessageView, PublicProfile } from "@7chat/types";
 import type { CreateConversationInput, CreateMessageInput } from "@7chat/validation";
 import { AccessService, type ConversationAccess } from "../access/access.service";
 import { API_ENV } from "../env";
@@ -143,6 +143,26 @@ export class MessagesService {
     });
     this.realtime.messageCreated(view, { communityId: input.communityId });
     return view;
+  }
+
+  /**
+   * People who can read this conversation. Direct and group chats use the
+   * member list. A channel, and a thread on a channel, uses members who
+   * still have ViewChannel, so a private channel does not suggest everyone.
+   */
+  async mentionCandidates(userId: string, conversationId: string): Promise<{ people: PublicProfile[] }> {
+    const access = await this.access.assertConversation(userId, conversationId, "read");
+    const users =
+      access.communityId && access.channelId
+        ? await this.channelAudience(access.communityId, access.channelId)
+        : await this.prisma.user.findMany({ where: { id: { in: access.memberIds } } });
+    const profiles = await this.users.profilesFor(users, userId);
+    const people = users.flatMap((user) => {
+      const profile = profiles.get(user.id);
+      return profile ? [profile] : [];
+    });
+    people.sort((a, b) => a.username.localeCompare(b.username) || a.id.localeCompare(b.id));
+    return { people };
   }
 
   async get(userId: string, conversationId: string): Promise<ConversationDetail> {
@@ -476,6 +496,57 @@ export class MessagesService {
     const names = parseMentionUsernames(content);
     if (names.length === 0) return [];
     return this.prisma.user.findMany({ where: { username: { in: names } }, select: { id: true, username: true } });
+  }
+
+  private async channelAudience(communityId: string, channelId: string) {
+    const [community, assignments, channel] = await Promise.all([
+      this.prisma.community.findUnique({
+        where: { id: communityId },
+        include: { roles: true, members: { include: { user: true } } },
+      }),
+      this.prisma.roleAssignment.findMany({
+        where: { communityId },
+        select: { userId: true, roleId: true },
+      }),
+      this.prisma.channel.findUnique({
+        where: { id: channelId },
+        include: { overrides: true },
+      }),
+    ]);
+    if (!community || !channel || channel.communityId !== communityId) {
+      throw new NotFoundException("Conversation not found");
+    }
+    const overrides = channel.overrides.map((override) => ({
+      targetType: override.targetType,
+      targetId: override.targetId,
+      allow: override.allow,
+      deny: override.deny,
+    }));
+    const rolesByUser = new Map<string, Set<string>>();
+    for (const assignment of assignments) {
+      const set = rolesByUser.get(assignment.userId) ?? new Set<string>();
+      set.add(assignment.roleId);
+      rolesByUser.set(assignment.userId, set);
+    }
+    return community.members.flatMap((member) => {
+      const assigned = rolesByUser.get(member.userId) ?? new Set<string>();
+      const grants: RoleGrant[] = community.roles
+        .filter((role) => role.isDefault || assigned.has(role.id))
+        .map((role) => ({
+          id: role.id,
+          allow: role.allow,
+          deny: role.deny,
+          position: role.position,
+          isDefault: role.isDefault,
+        }));
+      const permissions = resolveChannelPermissions({
+        isOwner: community.ownerId === member.userId,
+        userId: member.userId,
+        roles: grants,
+        overrides,
+      });
+      return hasPermission(permissions, Permission.ViewChannel) ? [member.user] : [];
+    });
   }
 
   private async requireMessage(conversationId: string, messageId: string) {

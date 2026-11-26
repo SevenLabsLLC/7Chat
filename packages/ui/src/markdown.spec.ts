@@ -24,4 +24,15 @@ describe("renderMarkdown", () => {
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
   });
+
+  it("highlights a mention and leaves code, links, and emails alone", () => {
+    const html = renderMarkdown("hi **@Ada** and `@Ada` and user@ada.com");
+    expect(html).toContain('<strong><span class="mention">@Ada</span></strong>');
+    expect(html).toContain("<code>@Ada</code>");
+    expect(html).not.toContain('<span class="mention">@Ada</span></code>');
+    expect(html).not.toContain("mention\">@ada");
+    const fenced = renderMarkdown("```\n@Ada\n```");
+    expect(fenced).not.toContain("mention");
+    expect(renderMarkdown("see @ab")).not.toContain("mention");
+  });
 });

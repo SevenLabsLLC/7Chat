@@ -44,5 +44,32 @@ export function renderMarkdown(source: string): string {
   html = html.replace(/^&gt; (.+)$/gm, "<blockquote>$1</blockquote>");
   html = html.replace(/\n/g, "<br>");
   html = html.replace(/\u0000FENCE(\d+)\u0000/g, (_match, index: string) => fences[Number(index)] ?? "");
-  return html;
+  return highlightMentions(html);
+}
+
+/**
+ * Same username grammar as the API mention parser: @, a letter, then 2–31
+ * letters, numbers, or underscores. Text inside code, pre, and links is left
+ * as written. The name is already escaped, so the span cannot carry markup.
+ */
+function highlightMentions(html: string): string {
+  const skip = new Set(["code", "pre", "a"]);
+  let skipping = 0;
+  return html
+    .split(/(<[^>]+>)/g)
+    .map((part) => {
+      if (part.startsWith("<")) {
+        const close = /^<\/([a-z0-9]+)/i.exec(part);
+        const open = /^<([a-z0-9]+)/i.exec(part);
+        if (close?.[1] && skip.has(close[1].toLowerCase())) skipping = Math.max(0, skipping - 1);
+        else if (open?.[1] && skip.has(open[1].toLowerCase()) && !part.endsWith("/>")) skipping += 1;
+        return part;
+      }
+      if (skipping > 0 || part.length === 0) return part;
+      return part.replace(
+        /(^|[^A-Za-z0-9_])@([A-Za-z][A-Za-z0-9_]{2,31})/g,
+        '$1<span class="mention">@$2</span>',
+      );
+    })
+    .join("");
 }

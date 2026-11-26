@@ -170,6 +170,15 @@ Status: the web theme control below is implemented. The choice is stored in this
 - [x] Color, spacing, type, radius, shadow, and motion tokens live in `@7chat/ui/tokens.css`. Common transitions use 150–250ms. `prefers-reduced-motion` collapses those durations
 - [x] Focus uses the ring token. High contrast uses a 3px ring. Text, borders, and status dots meet the contrast checks in `@7chat/ui`
 
+## Message composer
+
+Status: the controls below are in the message composer. Drafts, paste, drop, and the phone Enter key are unchanged. There is no separate Enter versus Ctrl+Enter setting. A checked item is what the code does. This is not a GIF search. Files are not scanned. Messages are not end-to-end encrypted.
+
+- [x] An emoji picker in the composer. The set is stored with the app. Recent picks stay in this browser
+- [x] Mention autocomplete lists people who can read that conversation. A direct or group chat lists its members. A channel, and a thread on a channel, lists members who still have `ViewChannel`. Choosing one inserts `@username`. Enter or Tab inserts the highlighted person while the list is open. Escape closes it. On a narrow screen or a coarse pointer, Enter still inserts a line when the list is closed
+- [x] Preview renders the unsent draft with the same markdown renderer as a sent message. `@username` is highlighted. Text inside code stays as written
+- [x] Each conversation still keeps its draft, including selected files. Paste and drop still attach files. The send key is still Enter on a wide screen with a fine pointer, and the Send button otherwise
+
 ## Later, not in this milestone
 
 - Meilisearch. Message search is Postgres full-text for now
