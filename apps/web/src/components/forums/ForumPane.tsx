@@ -1,6 +1,6 @@
 import type { ForumPostView } from "@7chat/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { MarkdownBody } from "@/components/messages/MarkdownBody";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,9 +32,12 @@ function ForumList({
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const lock = useRef(false);
 
   async function create(event: FormEvent) {
     event.preventDefault();
+    if (lock.current) return;
+    lock.current = true;
     setPending(true);
     setError(null);
     try {
@@ -45,6 +48,8 @@ function ForumList({
       onOpen(post.id);
     } catch (caught) {
       setError(errorText(caught, "The post was not created."));
+    } finally {
+      lock.current = false;
       setPending(false);
     }
   }
@@ -77,7 +82,7 @@ function ForumList({
           ))}
         </ul>
       </div>
-      <form onSubmit={(event) => void create(event)} className="border-t px-4 py-3">
+      <form onSubmit={(event) => void create(event)} className="composer-dock border-t px-4 pt-3">
         <Input value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)} placeholder="Post title" aria-label="Post title" maxLength={120} required />
         <textarea
           value={body}
@@ -87,7 +92,7 @@ function ForumList({
           required
           placeholder="Write the post"
           aria-label="Post body"
-          className="mt-2 w-full resize-none rounded-md border bg-surface px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-2 w-full resize-none rounded-md border bg-surface px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
         {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
         <Button className="mt-2" type="submit" disabled={pending || titleDraft.trim().length === 0 || body.trim().length === 0}>
@@ -104,9 +109,12 @@ function ForumPost({ channelId, postId, onBack }: { channelId: string; postId: s
   const [reply, setReply] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const lock = useRef(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (lock.current) return;
+    lock.current = true;
     setPending(true);
     setError(null);
     try {
@@ -117,6 +125,7 @@ function ForumPost({ channelId, postId, onBack }: { channelId: string; postId: s
     } catch (caught) {
       setError(errorText(caught, "The reply was not saved."));
     } finally {
+      lock.current = false;
       setPending(false);
     }
   }
@@ -162,7 +171,7 @@ function ForumPost({ channelId, postId, onBack }: { channelId: string; postId: s
           </article>
         ) : null}
       </div>
-      <form onSubmit={(event) => void submit(event)} className="border-t px-4 py-3">
+      <form onSubmit={(event) => void submit(event)} className="composer-dock border-t px-4 pt-3">
         <textarea
           value={reply}
           onChange={(event) => setReply(event.target.value)}
@@ -170,7 +179,7 @@ function ForumPost({ channelId, postId, onBack }: { channelId: string; postId: s
           maxLength={4000}
           placeholder="Write a reply"
           aria-label="Forum reply"
-          className="w-full resize-none rounded-md border bg-surface px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full resize-none rounded-md border bg-surface px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
         {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
         <Button className="mt-2" type="submit" disabled={pending || reply.trim().length === 0}>

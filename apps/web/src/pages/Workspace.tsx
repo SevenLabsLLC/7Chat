@@ -1,7 +1,7 @@
 import type { PublicProfile } from "@7chat/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ForumPane } from "@/components/forums/ForumPane";
 import { MessagePane } from "@/components/messages/MessagePane";
 import { VoiceStage } from "@/components/voice/VoiceStage";
@@ -38,6 +38,8 @@ export function Workspace() {
 
 function WorkspaceBody() {
   const params = useParams();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useSession((state) => state.user);
@@ -87,6 +89,7 @@ function WorkspaceBody() {
       "Conversation"
     : "Conversation";
 
+  const path = location.pathname;
   let main = <FriendsPanel />;
   if (inviteCode) {
     main = (
@@ -94,29 +97,30 @@ function WorkspaceBody() {
         {inviteError ? <p className="text-sm text-danger">{inviteError}</p> : <p className="text-sm text-muted">Joining with that invite…</p>}
       </div>
     );
-  } else if (windowPath("/discover")) {
+  } else if (path === "/discover") {
     main = <DiscoverPanel />;
-  } else if (windowPath("/search")) {
+  } else if (path === "/search") {
     main = <SearchPanel />;
-  } else if (windowPath("/notifications")) {
+  } else if (path === "/notifications") {
     main = <NotificationsPanel />;
-  } else if (windowPath("/bookmarks")) {
+  } else if (path === "/bookmarks") {
     main = <BookmarksPanel />;
-  } else if (windowPath("/profile")) {
+  } else if (path === "/profile") {
     main = <ProfilePanel />;
-  } else if (windowPath("/developers")) {
+  } else if (path === "/developers") {
     main = <DevelopersPanel />;
-  } else if (communityId && windowPath(`/c/${communityId}/settings`)) {
+  } else if (communityId && path === `/c/${communityId}/settings`) {
     main = <SettingsPanel communityId={communityId} />;
-  } else if (communityId && windowPath(`/c/${communityId}/moderation`)) {
+  } else if (communityId && path === `/c/${communityId}/moderation`) {
     main = <ModerationPanel communityId={communityId} />;
-  } else if (communityId && windowPath(`/c/${communityId}/audit`)) {
+  } else if (communityId && path === `/c/${communityId}/audit`) {
     main = <AuditPanel communityId={communityId} />;
   } else if (conversationId) {
     main = conversation.isError ? (
       <p className="px-4 py-6 text-sm text-danger">{errorText(conversation.error, "This conversation is not available.")}</p>
     ) : (
       <MessagePane
+        key={conversationId}
         conversationId={conversationId}
         title={dmTitle}
         subtitle={conversation.data?.kind === "group" ? "Group conversation" : "Direct message"}
@@ -144,7 +148,7 @@ function WorkspaceBody() {
       />
     );
   } else if (communityId && channel) {
-    const thread = new URLSearchParams(window.location.search).get("thread");
+    const thread = searchParams.get("thread");
     main = (
       <MessagePane
         key={`${channel.conversationId}:${thread ?? ""}`}
@@ -173,16 +177,12 @@ function WorkspaceBody() {
 
   return (
     <AppShell rail={<CommunityRail />} sidebar={<Sidebar />} members={members}>
-      <div className="flex min-h-0 flex-1 flex-col">
+      <main id="conversation" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none">
         <ActiveCallBar />
-        <div className="flex min-h-0 flex-1 flex-col">{main}</div>
-      </div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{main}</div>
+      </main>
     </AppShell>
   );
-}
-
-function windowPath(path: string) {
-  return window.location.pathname === path;
 }
 
 function DmPeople({ people, selfId }: { people: PublicProfile[]; selfId?: string }) {

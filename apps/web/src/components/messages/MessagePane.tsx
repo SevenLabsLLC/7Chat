@@ -2,13 +2,17 @@ import type { AttachmentView, MessageView, SlashCommandView } from "@7chat/types
 import { ApiError } from "@7chat/sdk";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from "react";
 import { MarkdownBody } from "@/components/messages/MarkdownBody";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { readDraft, writeDraft, type DraftReply } from "@/lib/drafts";
 import { errorText } from "@/lib/errors";
+import { attachmentUploadName } from "@/lib/files";
 import { appendMessage, applyPoll, patchReactions, setBookmarked } from "@/lib/messages";
+import { usePending, type PendingMessage } from "@/lib/pending";
 import { useRealtime } from "@/lib/realtime";
+import { useMatchMedia } from "@/lib/use-media";
 import { useSession } from "@/stores/session";
 import { CallJoin } from "@/components/voice/VoiceStage";
 import { useTyping } from "@/stores/presence";
@@ -81,17 +85,33 @@ function ConversationView({
   const fileRef = useRef<HTMLInputElement>(null);
   const stickRef = useRef(true);
   const anchorRef = useRef<number | null>(null);
-  const [draft, setDraft] = useState("");
-  const [replyTo, setReplyTo] = useState<MessageView | null>(null);
+  const initialDraft = readDraft(conversationId);
+  const [draft, setDraft] = useState(initialDraft.text);
+  const [replyTo, setReplyTo] = useState<DraftReply | null>(initialDraft.reply);
   const [editing, setEditing] = useState<MessageView | null>(null);
+  const [editText, setEditText] = useState("");
   const [threadDraft, setThreadDraft] = useState<MessageView | null>(null);
   const [threadText, setThreadText] = useState("");
-  const [pendingFiles, setPendingFiles] = useState<AttachmentView[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<AttachmentView[]>(initialDraft.files);
   const [pollMode, setPollMode] = useState(false);
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [commandNotice, setCommandNotice] = useState<string | null>(null);
+  const sendLock = useRef(false);
+  const hydrated = useRef(false);
+  const draftRef = useRef(draft);
+  const filesRef = useRef(pendingFiles);
+  const replyRef = useRef(replyTo);
+  draftRef.current = draft;
+  filesRef.current = pendingFiles;
+  replyRef.current = replyTo;
+  const enterSends = useMatchMedia("(min-width: 768px) and (pointer: fine)");
+  const narrow = useMatchMedia("(max-width: 767px)");
+  const pendingItems = usePending((state) => state.items);
+  const pending = pendingItems.filter((item) => item.conversationId === conversationId);
   const commandQuery = useQuery({
     queryKey: ["commands", commandsCommunityId],
     queryFn: () => api.communityCommands(commandsCommunityId ?? ""),
@@ -126,6 +146,32 @@ function ConversationView({
     };
   }, [conversationId, socket]);
 
+  useEffect(() => {
+    const saved = readDraft(conversationId);
+    setDraft(saved.text);
+    setPendingFiles(saved.files);
+    setReplyTo(saved.reply);
+    setEditing(null);
+    setEditText("");
+    setThreadDraft(null);
+    setThreadText("");
+    setPollMode(false);
+    setFormError(null);
+    setCommandNotice(null);
+    hydrated.current = false;
+    return () => {
+      writeDraft(conversationId, { text: draftRef.current, files: filesRef.current, reply: replyRef.current });
+    };
+  }, [conversationId]);
+
+  useEffect(() => {
+    if (!hydrated.current) {
+      hydrated.current = true;
+      return;
+    }
+    writeDraft(conversationId, { text: draft, files: pendingFiles, reply: replyTo });
+  }, [conversationId, draft, pendingFiles, replyTo]);
+
   const lastMessage = messages[messages.length - 1];
   useEffect(() => {
     if (!lastMessage || lastMessage.author.id === me?.id) return;
@@ -159,18 +205,62 @@ function ConversationView({
     await history.fetchNextPage();
   }
 
+  async function postOptimistic(snapshot: { content: string | null; files: AttachmentView[]; reply: DraftReply | null }) {
+    const localId = crypto.randomUUID();
+    usePending.getState().add({
+      localId,
+      conversationId,
+      content: snapshot.content,
+      files: snapshot.files,
+      reply: snapshot.reply,
+      status: "sending",
+      error: null,
+      createdAt: new Date().toISOString(),
+    });
+    stickRef.current = true;
+    try {
+      const message = await api.sendMessage(conversationId, {
+        content: snapshot.content || undefined,
+        replyToId: snapshot.reply?.id,
+        attachmentIds: snapshot.files.length > 0 ? snapshot.files.map((file) => file.id) : undefined,
+      });
+      appendMessage(queryClient, message);
+      usePending.getState().remove(localId);
+      void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      void queryClient.invalidateQueries({ queryKey: ["community"] });
+    } catch (error) {
+      usePending.getState().markFailed(
+        localId,
+        error instanceof ApiError && error.status === 429 ? "You're sending messages too quickly." : errorText(error, "The message was not saved."),
+      );
+    }
+  }
+
+  function retryPending(item: PendingMessage) {
+    usePending.getState().remove(item.localId);
+    void postOptimistic({ content: item.content, files: item.files, reply: item.reply });
+  }
+
+  function discardPending(item: PendingMessage) {
+    usePending.getState().remove(item.localId);
+    setDraft((current) => current || item.content || "");
+    setPendingFiles((current) => (current.length > 0 ? current : item.files));
+    setReplyTo((current) => current ?? item.reply);
+  }
+
   async function send() {
-    if (sending) return;
+    if (sendLock.current || uploading > 0) return;
+    sendLock.current = true;
     setSending(true);
     setFormError(null);
     try {
       if (editing) {
-        const content = draft.trim();
+        const content = editText.trim();
         if (!content) return;
         const message = await api.editMessage(conversationId, editing.id, content);
         appendMessage(queryClient, message);
         setEditing(null);
-        setDraft("");
+        setEditText("");
       } else if (pollMode) {
         const question = draft.trim();
         const options = pollOptions.map((option) => option.trim()).filter(Boolean);
@@ -180,6 +270,7 @@ function ConversationView({
         }
         const message = await api.createPoll(conversationId, { question, options });
         appendMessage(queryClient, message);
+        draftRef.current = "";
         setDraft("");
         setPollOptions(["", ""]);
         setPollMode(false);
@@ -192,10 +283,12 @@ function ConversationView({
         setThreadText("");
         onOpenThread?.(created.threadId);
       } else {
-        const content = draft.trim();
-        if (!content && pendingFiles.length === 0) return;
+        const content = draftRef.current.trim();
+        const files = filesRef.current;
+        const reply = replyRef.current;
+        if (!content && files.length === 0) return;
         const slash =
-          commandsCommunityId && pendingFiles.length === 0 && !replyTo
+          commandsCommunityId && files.length === 0 && !reply
             ? /^\/([a-z0-9_-]{1,32})(?:\s+([\s\S]*))?$/i.exec(content)
             : null;
         if (slash) {
@@ -211,6 +304,7 @@ function ConversationView({
               argument: slash[2]?.trim() || undefined,
               botId: hits[0].botId,
             });
+            draftRef.current = "";
             setDraft("");
             setCommandNotice(`Sent /${name}. The bot answers in this channel.`);
             return;
@@ -220,16 +314,13 @@ function ConversationView({
             return;
           }
         }
-        const message = await api.sendMessage(conversationId, {
-          content: content || undefined,
-          replyToId: replyTo?.id,
-          attachmentIds: pendingFiles.map((file) => file.id),
-        });
-        appendMessage(queryClient, message);
+        draftRef.current = "";
+        filesRef.current = [];
+        replyRef.current = null;
         setReplyTo(null);
         setPendingFiles([]);
         setDraft("");
-        stickRef.current = true;
+        void postOptimistic({ content: content || null, files, reply });
       }
     } catch (error) {
       setFormError(
@@ -238,18 +329,35 @@ function ConversationView({
           : errorText(error, "The message was not saved."),
       );
     } finally {
+      sendLock.current = false;
       setSending(false);
     }
   }
 
-  async function onFile(file: File | undefined) {
-    if (!file) return;
-    setFormError(null);
+  async function addFiles(list: File[]) {
+    const room = 4 - filesRef.current.length;
+    const accepted = list.filter((file) => attachmentUploadName(file)).slice(0, room);
+    if (accepted.length === 0) {
+      if (list.length > 0 && filesRef.current.length >= 4) setFormError("A message can hold 4 files.");
+      else if (list.length > 0) setFormError("Use a PNG, JPEG, GIF, WebP, PDF, or plain text file.");
+      return;
+    }
+    if (accepted.length < list.length) setFormError("Some files were skipped. A message can hold 4 files of the accepted types.");
+    else setFormError(null);
+    setUploading((count) => count + accepted.length);
     try {
-      const uploaded = await api.uploadAttachment(conversationId, file, file.name);
-      setPendingFiles((current) => [...current, uploaded].slice(0, 4));
-    } catch (error) {
-      setFormError(errorText(error, "The file was not uploaded."));
+      for (const file of accepted) {
+        const filename = attachmentUploadName(file);
+        if (!filename) continue;
+        try {
+          const uploaded = await api.uploadAttachment(conversationId, file, filename);
+          setPendingFiles((current) => (current.some((item) => item.id === uploaded.id) ? current : [...current, uploaded].slice(0, 4)));
+        } catch (error) {
+          setFormError(errorText(error, "The file was not uploaded."));
+        }
+      }
+    } finally {
+      setUploading((count) => Math.max(0, count - accepted.length));
     }
   }
 
@@ -341,18 +449,21 @@ function ConversationView({
                     message={message}
                     mine={message.author.id === me?.id && !message.webhook}
                     selfId={me?.id}
+                    narrow={narrow}
                     onReply={() => {
                       setEditing(null);
+                      setEditText("");
                       setThreadDraft(null);
-                      setReplyTo(message);
+                      setReplyTo({ id: message.id, authorName: message.author.displayName });
                     }}
                     onEdit={() => {
                       setReplyTo(null);
                       setThreadDraft(null);
                       setEditing(message);
-                      setDraft(message.content ?? "");
+                      setEditText(message.content ?? "");
                     }}
                     onDelete={() => {
+                      if (!window.confirm("Delete this message? It will show as deleted.")) return;
                       void api.deleteMessage(conversationId, message.id).catch((error: unknown) => {
                         setFormError(errorText(error, "The message was not deleted."));
                       });
@@ -411,13 +522,13 @@ function ConversationView({
         </div>
       )}
 
-      <div className="border-t px-4 py-3">
+      <div className="composer-dock border-t px-4 pt-3">
         {typing.length > 0 ? (
           <p className="mb-2 text-xs text-muted">{typing.map((notice) => notice.displayName).join(", ")} is typing…</p>
         ) : null}
         {replyTo ? (
           <p className="mb-2 text-xs text-muted">
-            Replying to {replyTo.author.displayName}.{" "}
+            Replying to {replyTo.authorName}.{" "}
             <button type="button" className="underline" onClick={() => setReplyTo(null)}>
               Cancel
             </button>
@@ -439,7 +550,7 @@ function ConversationView({
               className="underline"
               onClick={() => {
                 setEditing(null);
-                setDraft("");
+                setEditText("");
               }}
             >
               Cancel
@@ -458,12 +569,56 @@ function ConversationView({
             ))}
           </ul>
         ) : null}
+        {pending.length > 0 ? (
+          <ul className="mb-3 max-h-40 space-y-2 overflow-y-auto" aria-label="Messages being sent">
+            {pending.map((item) => (
+              <li key={item.localId} className="rounded-md border px-3 py-2">
+                <p className="text-xs text-muted">{item.status === "sending" ? "Sending…" : item.error || "Not sent."}</p>
+                {item.content ? (
+                  <div className="mt-1">
+                    <MarkdownBody source={item.content} />
+                  </div>
+                ) : null}
+                {item.files.length > 0 ? <p className="mt-1 text-xs text-muted">{item.files.map((file) => file.filename).join(", ")}</p> : null}
+                {item.status === "failed" ? (
+                  <div className="mt-2 flex gap-2">
+                    <Button type="button" size="sm" onClick={() => retryPending(item)}>
+                      Retry
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => discardPending(item)}>
+                      Discard
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {canSend ? (
           <form
             onSubmit={(event) => {
               event.preventDefault();
               void send();
             }}
+            onDragEnter={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={(event) => {
+              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+              setDragging(false);
+            }}
+            onDrop={(event: ReactDragEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              setDragging(false);
+              if (editing || threadDraft) return;
+              void addFiles(Array.from(event.dataTransfer.files));
+            }}
+            className={dragging ? "rounded-md ring-2 ring-ring" : undefined}
           >
             {pollMode ? (
               <div className="mb-2 space-y-2">
@@ -475,7 +630,7 @@ function ConversationView({
                       setPollOptions((current) => current.map((item, itemIndex) => (itemIndex === index ? event.target.value : item)))
                     }
                     placeholder={`Choice ${index + 1}`}
-                    className="w-full rounded-md border bg-surface px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-full rounded-md border bg-surface px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={`Choice ${index + 1}`}
                   />
                 ))}
@@ -505,31 +660,44 @@ function ConversationView({
             ) : null}
             {commandNotice ? <p className="mb-2 text-sm text-muted">{commandNotice}</p> : null}
             <textarea
-              value={threadDraft ? threadText : draft}
-              onChange={(event) => (threadDraft ? setThreadText(event.target.value) : onDraft(event.target.value))}
+              value={threadDraft ? threadText : editing ? editText : draft}
+              onChange={(event) => {
+                if (threadDraft) setThreadText(event.target.value);
+                else if (editing) setEditText(event.target.value);
+                else onDraft(event.target.value);
+              }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (event.key === "Enter" && !event.shiftKey && enterSends) {
                   event.preventDefault();
                   void send();
                 }
               }}
+              onPaste={(event) => {
+                const files = Array.from(event.clipboardData.files);
+                if (files.length === 0 || editing || threadDraft) return;
+                event.preventDefault();
+                void addFiles(files);
+              }}
               rows={2}
               maxLength={4000}
+              enterKeyHint={enterSends ? "send" : "enter"}
               placeholder={threadDraft ? "First reply in the thread" : pollMode ? "Poll question" : "Write a message"}
-              className="w-full resize-none rounded-md border bg-surface px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full resize-none rounded-md border bg-surface px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={threadDraft ? "Thread reply" : pollMode ? "Poll question" : "Message"}
             />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-                <span>Enter sends. Shift+Enter adds a line.</span>
+                <span>{enterSends ? "Enter sends. Shift+Enter adds a line." : "Enter adds a line. Send posts the message."}</span>
+                {dragging ? <span>Drop to attach</span> : null}
+                {uploading > 0 ? <span>Uploading…</span> : null}
                 {!editing && !threadDraft ? (
                   <>
-                    <button type="button" className="text-accent" onClick={() => fileRef.current?.click()}>
+                    <button type="button" className="min-h-11 text-accent" onClick={() => fileRef.current?.click()}>
                       Attach
                     </button>
                     <button
                       type="button"
-                      className="text-accent"
+                      className="min-h-11 text-accent"
                       onClick={() => {
                         setPollMode((value) => !value);
                         setReplyTo(null);
@@ -541,18 +709,19 @@ function ConversationView({
                       ref={fileRef}
                       type="file"
                       className="hidden"
+                      multiple
                       accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain"
                       onChange={(event) => {
-                        const file = event.target.files?.[0];
+                        const files = Array.from(event.target.files ?? []);
                         event.target.value = "";
-                        void onFile(file);
+                        void addFiles(files);
                       }}
                     />
                   </>
                 ) : null}
               </div>
-              <Button type="submit" disabled={sending}>
-                {sending ? "Sending…" : editing ? "Save" : threadDraft ? "Start thread" : pollMode ? "Create poll" : "Send"}
+              <Button type="submit" disabled={sending || uploading > 0}>
+                {uploading > 0 ? "Uploading…" : sending ? "Sending…" : editing ? "Save" : threadDraft ? "Start thread" : pollMode ? "Create poll" : "Send"}
               </Button>
             </div>
             <FormAlert message={formError} />
@@ -569,6 +738,7 @@ function MessageRow({
   message,
   mine,
   selfId,
+  narrow,
   showThread,
   onReply,
   onEdit,
@@ -582,6 +752,7 @@ function MessageRow({
   message: MessageView;
   mine: boolean;
   selfId?: string;
+  narrow: boolean;
   showThread: boolean;
   onReply: () => void;
   onEdit: () => void;
@@ -691,7 +862,7 @@ function MessageRow({
         </div>
       ) : null}
       {!message.deleted ? (
-        <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted">
+        <MessageActions narrow={narrow}>
           {REACTIONS.map((emoji) => (
             <button key={emoji} type="button" className="hover:text-foreground" onClick={() => onReact(emoji)} aria-label={`React ${emoji}`}>
               {emoji}
@@ -719,9 +890,19 @@ function MessageRow({
               Delete
             </button>
           ) : null}
-        </div>
+        </MessageActions>
       ) : null}
     </article>
+  );
+}
+
+function MessageActions({ narrow, children }: { narrow: boolean; children: ReactNode }) {
+  if (!narrow) return <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted">{children}</div>;
+  return (
+    <details className="mt-1 text-sm text-muted">
+      <summary className="flex min-h-11 cursor-pointer items-center">Actions</summary>
+      <div className="flex flex-wrap gap-2 pb-2 [&_button]:min-h-11 [&_button]:px-2">{children}</div>
+    </details>
   );
 }
 

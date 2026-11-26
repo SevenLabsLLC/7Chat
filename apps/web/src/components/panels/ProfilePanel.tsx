@@ -1,6 +1,8 @@
 import type { PresenceStatus } from "@7chat/types";
+import { updateProfileSchema } from "@7chat/validation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { statusLabel } from "@/components/people/StatusDot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -24,6 +26,17 @@ export function ProfilePanel() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
+  const [avatarBroken, setAvatarBroken] = useState(false);
+  const [bannerBroken, setBannerBroken] = useState(false);
+  const accentValid = /^#[0-9a-fA-F]{6}$/.test(accentColor);
+
+  useEffect(() => {
+    setAvatarBroken(false);
+  }, [avatarUrl]);
+
+  useEffect(() => {
+    setBannerBroken(false);
+  }, [bannerUrl]);
 
   if (!user) return null;
 
@@ -32,17 +45,23 @@ export function ProfilePanel() {
     setPending(true);
     setError(null);
     setSaved(false);
+    const parsed = updateProfileSchema.safeParse({
+      displayName,
+      bio,
+      status,
+      customStatus: customStatus.trim() ? customStatus.trim() : null,
+      pronouns: pronouns.trim() ? pronouns.trim() : null,
+      accentColor,
+      avatarUrl: avatarUrl.trim() ? avatarUrl.trim() : null,
+      bannerUrl: bannerUrl.trim() ? bannerUrl.trim() : null,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Check the profile fields.");
+      setPending(false);
+      return;
+    }
     try {
-      const next = await api.updateProfile({
-        displayName,
-        bio,
-        status,
-        customStatus: customStatus.trim() ? customStatus.trim() : null,
-        pronouns: pronouns.trim() ? pronouns.trim() : null,
-        accentColor,
-        avatarUrl: avatarUrl.trim() ? avatarUrl.trim() : null,
-        bannerUrl: bannerUrl.trim() ? bannerUrl.trim() : null,
-      });
+      const next = await api.updateProfile(parsed.data);
       setUser(next);
       queryClient.setQueryData(["me"], { user: next });
       setSaved(true);
@@ -58,59 +77,100 @@ export function ProfilePanel() {
     <form onSubmit={(event) => void save(event)}>
       <h1 className="text-2xl font-semibold">Profile</h1>
       <p className="mt-1 text-sm text-muted">@{user.username}</p>
-      {bannerUrl ? <img src={bannerUrl} alt="" className="mt-4 h-28 w-full rounded-md object-cover" /> : null}
-      <label className="mt-4 block text-sm">
+      <div className="mt-4 overflow-hidden rounded-md border">
+        {bannerUrl && !bannerBroken ? (
+          <img src={bannerUrl} alt="" className="h-28 w-full object-cover" onError={() => setBannerBroken(true)} />
+        ) : (
+          <div className="h-28 w-full bg-surface-2" />
+        )}
+        <div className="flex items-center gap-3 px-3 py-3">
+          {avatarUrl && !avatarBroken ? (
+            <img src={avatarUrl} alt="" className="h-12 w-12 rounded-md object-cover" onError={() => setAvatarBroken(true)} />
+          ) : (
+            <span
+              className="flex h-12 w-12 items-center justify-center rounded-md text-sm font-semibold text-white"
+              style={{ background: accentValid ? accentColor : "#c4a35a" }}
+            >
+              {(displayName || user.username).slice(0, 1).toUpperCase()}
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-base font-semibold" style={{ color: accentValid ? accentColor : undefined }}>
+              {displayName || user.username}
+            </p>
+            <p className="truncate text-xs text-muted">
+              {[pronouns.trim(), customStatus.trim() || statusLabel(status)].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+        </div>
+      </div>
+      <label className="mt-4 block text-sm" htmlFor="profile-display-name">
         <span className="text-muted">Display name</span>
-        <Input className="mt-1" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required maxLength={64} />
+        <Input id="profile-display-name" className="mt-1" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required maxLength={64} />
       </label>
-      <label className="mt-3 block text-sm">
+      <label className="mt-3 block text-sm" htmlFor="profile-bio">
         <span className="text-muted">Bio</span>
         <textarea
+          id="profile-bio"
           value={bio}
           onChange={(event) => setBio(event.target.value)}
           maxLength={280}
           rows={3}
-          className="mt-1 w-full rounded-md border bg-surface px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-md border bg-surface px-3 py-2 text-base"
         />
       </label>
-      <label className="mt-3 block text-sm">
+      <label className="mt-3 block text-sm" htmlFor="profile-status">
         <span className="text-muted">Status</span>
         <select
+          id="profile-status"
           value={status}
           onChange={(event) => setStatus(event.target.value as PresenceStatus)}
-          className="mt-1 h-10 w-full rounded-md border bg-surface px-3 text-sm"
+          className="mt-1 h-11 w-full rounded-md border bg-surface px-3 text-base"
         >
           {statuses.map((item) => (
             <option key={item} value={item}>
-              {item === "dnd" ? "Do not disturb" : item}
+              {statusLabel(item)}
             </option>
           ))}
         </select>
       </label>
-      <label className="mt-3 block text-sm">
+      <label className="mt-3 block text-sm" htmlFor="profile-custom-status">
         <span className="text-muted">Custom status</span>
-        <Input className="mt-1" value={customStatus} onChange={(event) => setCustomStatus(event.target.value)} maxLength={80} />
+        <Input id="profile-custom-status" className="mt-1" value={customStatus} onChange={(event) => setCustomStatus(event.target.value)} maxLength={80} />
       </label>
-      <label className="mt-3 block text-sm">
+      <label className="mt-3 block text-sm" htmlFor="profile-pronouns">
         <span className="text-muted">Pronouns</span>
-        <Input className="mt-1" value={pronouns} onChange={(event) => setPronouns(event.target.value)} maxLength={40} />
+        <Input id="profile-pronouns" className="mt-1" value={pronouns} onChange={(event) => setPronouns(event.target.value)} maxLength={40} />
       </label>
-      <label className="mt-3 block text-sm">
-        <span className="text-muted">Accent color</span>
-        <Input className="mt-1" type="color" value={accentColor} onChange={(event) => setAccentColor(event.target.value)} />
-      </label>
-      <label className="mt-3 block text-sm">
+      <div className="mt-3 grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-end">
+        <label className="block text-sm" htmlFor="profile-accent-picker">
+          <span className="text-muted">Accent</span>
+          <input
+            id="profile-accent-picker"
+            className="mt-1 h-11 w-16 cursor-pointer rounded-md border bg-surface px-1"
+            type="color"
+            value={accentValid ? accentColor : "#c4a35a"}
+            onChange={(event) => setAccentColor(event.target.value)}
+            aria-label="Accent color"
+          />
+        </label>
+        <label className="block text-sm" htmlFor="profile-accent">
+          <span className="text-muted">Accent hex</span>
+          <Input id="profile-accent" className="mt-1" value={accentColor} onChange={(event) => setAccentColor(event.target.value)} maxLength={7} spellCheck={false} />
+        </label>
+      </div>
+      <label className="mt-3 block text-sm" htmlFor="profile-avatar">
         <span className="text-muted">Avatar URL</span>
-        <Input className="mt-1" value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} placeholder="https://" />
+        <Input id="profile-avatar" className="mt-1" value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} placeholder="https://" inputMode="url" />
       </label>
-      <label className="mt-3 block text-sm">
+      <label className="mt-3 block text-sm" htmlFor="profile-banner">
         <span className="text-muted">Banner URL</span>
-        <Input className="mt-1" value={bannerUrl} onChange={(event) => setBannerUrl(event.target.value)} placeholder="https://" />
+        <Input id="profile-banner" className="mt-1" value={bannerUrl} onChange={(event) => setBannerUrl(event.target.value)} placeholder="https://" inputMode="url" />
       </label>
       <p className="mt-2 text-xs text-muted">
-        Avatar and banner are image URLs. Object storage upload is not implemented, so there is no file picker.
+        Avatar and banner are https image URLs. Profile image upload is not available.
       </p>
-      {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="mt-3 text-sm text-danger">{error}</p> : null}
       {saved ? <p className="mt-3 text-sm text-accent">Saved.</p> : null}
       <Button className="mt-4" type="submit" disabled={pending}>
         {pending ? "Saving…" : "Save profile"}
@@ -122,10 +182,8 @@ export function ProfilePanel() {
 }
 
 function AccountRecords() {
-  const queryClient = useQueryClient();
   const warnings = useQuery({ queryKey: ["my-warnings"], queryFn: () => api.myWarnings() });
   const bans = useQuery({ queryKey: ["my-bans"], queryFn: () => api.myBans() });
-  const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   return (
@@ -153,40 +211,47 @@ function AccountRecords() {
               <p className="font-medium">{ban.communityName}</p>
               <p>{ban.reason}</p>
               {ban.appeal ? <p className="mt-1 text-xs text-muted">Appeal {ban.appeal.status}</p> : null}
-              {!ban.appeal ? (
-                <form
-                  className="mt-2 space-y-2"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    setError(null);
-                    void api
-                      .submitAppeal(ban.communityId, { body })
-                      .then(() => {
-                        setBody("");
-                        return queryClient.invalidateQueries({ queryKey: ["my-bans"] });
-                      })
-                      .catch((caught: unknown) => setError(errorText(caught, "The appeal was not submitted.")));
-                  }}
-                >
-                  <textarea
-                    value={body}
-                    onChange={(event) => setBody(event.target.value)}
-                    maxLength={1000}
-                    rows={3}
-                    aria-label="Appeal"
-                    placeholder="Why should this ban be lifted?"
-                    className="w-full rounded-md border bg-surface px-3 py-2 text-sm"
-                  />
-                  <Button type="submit" size="sm" disabled={body.trim().length === 0}>
-                    Submit appeal
-                  </Button>
-                </form>
-              ) : null}
+              {!ban.appeal ? <BanAppeal communityId={ban.communityId} onError={setError} /> : null}
             </li>
           ))}
         </ul>
         {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
       </section>
     </div>
+  );
+}
+
+function BanAppeal({ communityId, onError }: { communityId: string; onError: (message: string | null) => void }) {
+  const queryClient = useQueryClient();
+  const [body, setBody] = useState("");
+
+  return (
+    <form
+      className="mt-2 space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onError(null);
+        void api
+          .submitAppeal(communityId, { body })
+          .then(() => {
+            setBody("");
+            return queryClient.invalidateQueries({ queryKey: ["my-bans"] });
+          })
+          .catch((caught: unknown) => onError(errorText(caught, "The appeal was not submitted.")));
+      }}
+    >
+      <textarea
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+        maxLength={1000}
+        rows={3}
+        aria-label="Appeal"
+        placeholder="Why should this ban be lifted?"
+        className="w-full rounded-md border bg-surface px-3 py-2 text-base"
+      />
+      <Button type="submit" size="sm" disabled={body.trim().length === 0}>
+        Submit appeal
+      </Button>
+    </form>
   );
 }
