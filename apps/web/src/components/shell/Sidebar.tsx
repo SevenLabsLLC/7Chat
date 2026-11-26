@@ -2,6 +2,7 @@ import type { ChannelSummary } from "@7chat/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { NavLink, useNavigate, useParams } from "react-router-dom";
+import { ThemeButton } from "@/components/a11y/Chrome";
 import { Dialog, Field, FormError } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,8 +22,6 @@ export function Sidebar() {
 function HomeSidebar() {
   const user = useSession((state) => state.user);
   const setUser = useSession((state) => state.setUser);
-  const theme = useSession((state) => state.theme);
-  const toggleTheme = useSession((state) => state.toggleTheme);
   const setNavOpen = useSession((state) => state.setNavOpen);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -64,7 +63,7 @@ function HomeSidebar() {
       </nav>
       <div className="mt-6 flex items-center justify-between px-2">
         <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">Messages</p>
-        <button type="button" className="text-xs text-accent" onClick={() => setDialog("dm")}>
+        <button type="button" className="text-xs text-accent" aria-label="New direct message" onClick={() => setDialog("dm")}>
           New
         </button>
       </div>
@@ -102,9 +101,7 @@ function HomeSidebar() {
         <Button type="button" variant="secondary" size="sm" onClick={() => setDialog("group")}>
           New group
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={toggleTheme}>
-          {theme === "dark" ? "Light" : "Dark"}
-        </Button>
+        <ThemeButton />
       </div>
       <Button className="mt-3" type="button" variant="secondary" onClick={() => void signOut()}>
         Sign out
@@ -118,8 +115,6 @@ function HomeSidebar() {
 function CommunitySidebar({ communityId, channelId }: { communityId: string; channelId?: string }) {
   const setNavOpen = useSession((state) => state.setNavOpen);
   const setUser = useSession((state) => state.setUser);
-  const theme = useSession((state) => state.theme);
-  const toggleTheme = useSession((state) => state.toggleTheme);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const detail = useQuery({ queryKey: ["community", communityId], queryFn: () => api.community(communityId) });
@@ -176,14 +171,12 @@ function CommunitySidebar({ communityId, channelId }: { communityId: string; cha
         </div>
       </div>
       <div className="mt-4 flex gap-2 px-2">
-        <Button type="button" variant="ghost" size="sm" onClick={toggleTheme}>
-          {theme === "dark" ? "Light" : "Dark"}
-        </Button>
+        <ThemeButton />
         <Button type="button" variant="ghost" size="sm" onClick={() => void signOut()}>
           Sign out
         </Button>
       </div>
-      <div className="mt-4 min-h-0 flex-1 overflow-y-auto" aria-label="Channels">
+      <nav className="mt-4 min-h-0 flex-1 overflow-y-auto" aria-label="Channels">
         {detail.isLoading ? <p className="px-2 text-sm text-muted">Loading channels…</p> : null}
         {detail.isError ? (
           <p className="px-2 text-sm text-danger">
@@ -206,7 +199,7 @@ function CommunitySidebar({ communityId, channelId }: { communityId: string; cha
             onNavigate={() => setNavOpen(false)}
           />
         ) : null}
-      </div>
+      </nav>
       {creating === "channel" && detail.data ? (
         <ChannelDialog communityId={communityId} categories={detail.data.categories} onClose={() => setCreating(null)} />
       ) : null}

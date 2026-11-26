@@ -1,13 +1,34 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { shellManifest, shellServiceWorkerSource } from "./src/pwa/emit-sw";
+
+function shellWorkerPlugin(): Plugin {
+  const cacheName = `7chat-shell-${Date.now().toString(36)}`;
+  return {
+    name: "7chat-shell-worker",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      this.emitFile({
+        type: "asset",
+        fileName: "sw.js",
+        source: shellServiceWorkerSource(cacheName),
+      });
+      this.emitFile({
+        type: "asset",
+        fileName: "shell-manifest.json",
+        source: JSON.stringify(shellManifest(Object.keys(bundle))),
+      });
+    },
+  };
+}
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const packages = path.resolve(root, "../../packages");
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), shellWorkerPlugin()],
   resolve: {
     alias: [
       { find: "@", replacement: path.resolve(root, "src") },

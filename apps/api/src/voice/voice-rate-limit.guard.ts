@@ -9,6 +9,7 @@ import {
 import type { ApiEnv } from "@7chat/config";
 import type { Response } from "express";
 import { API_ENV } from "../env";
+import { throwIfRedisRateLimitUnavailable } from "../redis/rate-limit";
 import { RedisService } from "../redis/redis.service";
 import type { AuthenticatedRequest } from "../auth/auth.guard";
 
@@ -30,6 +31,7 @@ export class VoiceTokenRateLimitGuard implements CanActivate {
     );
     response.setHeader("X-RateLimit-Limit", String(this.env.VOICE_TOKEN_RATE_LIMIT_MAX));
     response.setHeader("X-RateLimit-Remaining", String(result.remaining));
+    throwIfRedisRateLimitUnavailable(result);
     if (!result.allowed) {
       response.setHeader("Retry-After", String(this.env.VOICE_TOKEN_RATE_LIMIT_WINDOW_SECONDS));
       throw new HttpException("Too many voice token requests", HttpStatus.TOO_MANY_REQUESTS);

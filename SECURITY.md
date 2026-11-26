@@ -31,7 +31,10 @@ Threat model: protect account passwords and session secrets, and authorize every
 - Reports and moderation writes are rate limited per user with the same Redis-or-process-local counter as other limits. A report on a message requires that the caller can read it.
 - Every completed moderation action above writes an `AuditEvent` row. Staff can list recent reports and audit events. Marking a report reviewed is the whole review action.
 - The Android token file helper sets owner read and write only. That is not encrypted device storage. There is no APK in this tree.
-- Helmet is enabled. Content-Security-Policy is off so the Swagger UI can load. That is a gap, not a finished browser policy.
+- Helmet is enabled, including `X-Frame-Options: DENY`. The API sets a content security policy. With Swagger off it is `default-src 'none'`. With Swagger on, inline scripts and styles are allowed so the docs UI can load. That looser policy is the Swagger exception, not the production default. Production turns Swagger off unless `ENABLE_SWAGGER=true`.
+- The web nginx config sends `nosniff`, `Referrer-Policy`, frame denial, and a content security policy. Scripts stay on this origin, plus `blob:` for LiveKit workers. Inline style attributes are allowed because accent colors and the virtualized message list set them. `img-src` allows `http:` and `https:` because avatar and banner fields are URLs the API already accepts. `connect-src` allows `http:`, `https:`, `ws:`, and `wss:` because the LiveKit URL is deployment-specific. The Vite dev server does not send this policy. The TLS edge does not publish `/api/v1/metrics`.
+- `GET /api/v1/metrics` is unauthenticated Prometheus text for one process. Labels are dependency, method, and status class. Request paths are not included. It is not an audit log.
+- `RATE_LIMIT_REQUIRE_REDIS=false` is the default: a Redis outage keeps the process-local counter. `true` returns 503 for limited actions until Redis answers. Presence still uses process memory in that case. Health still returns 200 when only Redis is down.
 - Production error responses do not include stack traces.
 - Bot tokens are 32 random bytes. Postgres stores SHA-256 only. `Authorization: Bot` resolves that hash and does not fall through to a session cookie. Revoked tokens fail. The raw token is returned once at creation. Logout does not revoke bot tokens. Bot accounts cannot sign in with a password, and a password reset for a bot address does not send mail.
 - A bot token is a member of communities where someone with `ManageCommunity` installed it. Reads and sends use the same permission checks as other members. Bot tokens receive `403` on account, friend, moderation, voice, admin, developer-management, and community-management routes. A bot cannot join a community by itself, and it cannot open a direct message.
@@ -44,7 +47,6 @@ Threat model: protect account passwords and session secrets, and authorize every
 
 - TOTP, WebAuthn, account lockout beyond the auth rate limit, and CAPTCHA. Email verification does not block sign-in.
 - Inbox delivery when `SMTP_URL` is unset. The worker still marks the outbox row sent.
-- A content security policy on the web app.
 - Session rotation on login beyond issuing a new row (old rows remain until they expire or are logged out). Login does not revoke other sessions.
 - Audit logging of events other than the moderation actions in Milestone 5. Login, role edits, and message deletes are not audit rows.
 - End-to-end encryption. Message text and attachment bytes are stored in the clear. Do not describe 7Chat as an E2E product.
@@ -52,7 +54,7 @@ Threat model: protect account passwords and session secrets, and authorize every
 - Malware scanning, browser push, notification email, and quiet-hour enforcement.
 - A separate realtime process, TURN, machine-learning moderation, a trust-and-safety case system, and anti-raid scoring.
 - Outgoing bot callbacks, a public bot directory, and typed slash-command arguments. Incoming webhooks do not use the author's slow mode or community timeout. Webhook posts are limited per webhook id, not per caller address.
-- Redis rate limits fail open to an in-process counter. A production deployment that needs a hard global limit should treat Redis as required and change this fallback.
+- Redis rate limits still fail open unless `RATE_LIMIT_REQUIRE_REDIS=true`. That flag is set in `docker-compose.production.yml`. A dev process leaves it off. Presence is not covered by the flag.
 
 ## Reporting
 

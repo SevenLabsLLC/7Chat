@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
+import { useDismissible } from "@/components/a11y/Chrome";
 import { Button } from "@/components/ui/button";
 
 export function Dialog({
@@ -10,16 +11,21 @@ export function Dialog({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDismissible(onClose, panelRef);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-surface p-5 shadow-xl"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-surface p-5 shadow-xl outline-none"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Close
           </Button>

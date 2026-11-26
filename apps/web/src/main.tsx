@@ -3,7 +3,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
+import { registerShellWorker } from "./pwa/register";
 import "./index.css";
+
+registerShellWorker();
 
 const queryClient = new QueryClient({
   defaultOptions: {

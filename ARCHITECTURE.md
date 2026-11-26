@@ -80,7 +80,9 @@ The mark is an original seven-sided shape with a geometric 7. Accent color is br
 
 ## Compose profiles
 
-`docker compose up` starts Postgres, Redis, the API image, and the web image. Profile `realtime` starts the LiveKit server in `infrastructure/livekit`. Profiles `turn` and `observability` still run Alpine echo containers. They are not TURN or Grafana.
+`docker compose up` starts Postgres, Redis, the API image, the worker, and the web image. Profile `realtime` starts the LiveKit server in `infrastructure/livekit`. Profile `observability` starts Prometheus and Grafana against `GET /api/v1/metrics`. Profile `turn` still runs an Alpine echo container. It is not TURN. `docker-compose.production.yml` is a separate TLS stack. It does not publish Postgres or Redis, and its edge returns 404 for the metrics path.
+
+The web build emits `sw.js` and `shell-manifest.json`. The worker caches the shell and does not cache `/api` or `/socket.io`. Registration runs in production builds only. Web push is not part of that worker.
 
 ## Why this shape
 

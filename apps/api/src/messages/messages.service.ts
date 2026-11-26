@@ -17,6 +17,7 @@ import { ModerationService } from "../moderation/moderation.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
+import { throwIfRedisRateLimitUnavailable } from "../redis/rate-limit";
 import { RedisService } from "../redis/redis.service";
 import { UsersService } from "../users/users.service";
 import { excerpt, messageInclude, MessagePresenter } from "./message-presenter";
@@ -226,6 +227,7 @@ export class MessagesService {
       this.env.MESSAGE_RATE_LIMIT_MAX,
       this.env.MESSAGE_RATE_LIMIT_WINDOW_SECONDS,
     );
+    throwIfRedisRateLimitUnavailable(limit);
     if (!limit.allowed) {
       throw new HttpException(
         { message: "You are sending messages too quickly", error: "Too Many Requests" },

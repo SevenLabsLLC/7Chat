@@ -7,6 +7,8 @@ import helmet from "helmet";
 import { parseCorsOrigins, resolveSwaggerEnabled, type ApiEnv } from "@7chat/config";
 import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/http-exception.filter";
+import { apiContentSecurityPolicy } from "./common/security-headers";
+import { RequestMetrics } from "./health/request-metrics";
 import { RealtimeGateway, socketServer } from "./realtime/realtime.gateway";
 
 export async function createApp(env: ApiEnv): Promise<INestApplication> {
@@ -20,9 +22,19 @@ export async function createApp(env: ApiEnv): Promise<INestApplication> {
     helmet({
       contentSecurityPolicy: false,
       crossOriginResourcePolicy: { policy: "cross-origin" },
+      frameguard: { action: "deny" },
       strictTransportSecurity: env.NODE_ENV === "production" ? undefined : false,
     }),
   );
+  const metrics = app.get(RequestMetrics);
+  const swaggerEnabled = resolveSwaggerEnabled(env);
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("Content-Security-Policy", apiContentSecurityPolicy(swaggerEnabled));
+    const openMetrics = req.path === "/api/v1/health" || req.path === "/api/v1/metrics";
+    res.setHeader("Cache-Control", openMetrics ? "no-store" : "private, no-store");
+    res.on("finish", () => metrics.record(req.method, res.statusCode));
+    next();
+  });
   if (env.TRUST_PROXY) {
     app.getHttpAdapter().getInstance().set("trust proxy", 1);
   }
@@ -46,13 +58,13 @@ export async function createApp(env: ApiEnv): Promise<INestApplication> {
   });
   app.useGlobalFilters(new AllExceptionsFilter(env));
 
-  if (resolveSwaggerEnabled(env)) {
+  if (swaggerEnabled) {
     const config = new DocumentBuilder()
       .setTitle("7Chat API")
       .setDescription(
         "7Chat HTTP API. Communities, text, attachments, reactions, threads, Postgres message search, in-app notifications, forum channels, polls, bookmarks, moderation, email verification, password reset, and staff admin routes. Socket.IO is served by this process at /socket.io. Mail is queued for the worker. Uploaded files are not malware-scanned. Keyword filtering is a list, not a machine-learning moderator. TOTP, WebAuthn, and profile image upload return 501. Browser push and notification email are not sent. Messages are not end-to-end encrypted.",
       )
-      .setVersion("0.5.0")
+      .setVersion("0.7.0")
       .addBearerAuth()
       .addCookieAuth(env.SESSION_COOKIE_NAME)
       .build();

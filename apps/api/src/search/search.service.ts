@@ -7,6 +7,7 @@ import { AccessService } from "../access/access.service";
 import { API_ENV } from "../env";
 import { messageInclude, MessagePresenter } from "../messages/message-presenter";
 import { PrismaService } from "../prisma/prisma.service";
+import { throwIfRedisRateLimitUnavailable } from "../redis/rate-limit";
 import { RedisService } from "../redis/redis.service";
 import { locateConversations } from "./locations";
 
@@ -26,6 +27,7 @@ export class SearchService {
       this.env.SEARCH_RATE_LIMIT_MAX,
       this.env.SEARCH_RATE_LIMIT_WINDOW_SECONDS,
     );
+    throwIfRedisRateLimitUnavailable(limit);
     if (!limit.allowed) {
       throw new HttpException(
         { message: "You are searching too quickly", error: "Too Many Requests" },

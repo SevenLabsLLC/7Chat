@@ -1,6 +1,8 @@
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
+  /** True when a required Redis counter could not be used. */
+  unavailable?: boolean;
 }
 
 export class MemoryRateLimitStore {

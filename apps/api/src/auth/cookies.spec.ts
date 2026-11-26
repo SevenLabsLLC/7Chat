@@ -33,6 +33,7 @@ function env(overrides: Partial<ApiEnv> = {}): ApiEnv {
     REPORT_RATE_LIMIT_WINDOW_SECONDS: 60,
     WEBHOOK_RATE_LIMIT_MAX: 30,
     WEBHOOK_RATE_LIMIT_WINDOW_SECONDS: 60,
+    RATE_LIMIT_REQUIRE_REDIS: false,
     ATTACHMENT_MAX_BYTES: 8 * 1024 * 1024,
     STORAGE_DRIVER: "local",
     UPLOAD_DIR: "data/uploads",
