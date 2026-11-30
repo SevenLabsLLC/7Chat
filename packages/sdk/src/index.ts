@@ -124,6 +124,10 @@ export class SevenChatClient {
     });
   }
 
+  oidcStatus(): Promise<{ enabled: boolean }> {
+    return this.request<{ enabled: boolean }>("/api/v1/auth/oidc");
+  }
+
   logout(): Promise<{ ok: true }> {
     return this.request<{ ok: true }>("/api/v1/auth/logout", { method: "POST" });
   }

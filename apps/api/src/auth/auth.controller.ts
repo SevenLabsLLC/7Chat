@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   HttpCode,
+  Logger,
+  NotFoundException,
   NotImplementedException,
   Post,
   Req,
@@ -12,7 +14,7 @@ import {
 import { ApiBearerAuth, ApiBody, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { SchemaObject } from "@nestjs/swagger/dist/interfaces/open-api-spec.interface";
 import { Inject } from "@nestjs/common";
-import type { ApiEnv } from "@7chat/config";
+import { oidcSettings, type ApiEnv } from "@7chat/config";
 import type { PublicUser } from "@7chat/types";
 import {
   emailVerificationConfirmSchema,
@@ -35,8 +37,10 @@ import { UserOnlyGuard } from "./user-only.guard";
 import { AccountMailService } from "./account-mail.service";
 import { AuthService } from "./auth.service";
 import { PermissionsGuard } from "./permissions.guard";
-import { clearSessionCookie, readSessionToken, setSessionCookie } from "./cookies";
+import { clearSessionCookie, readOidcTransactionCookie, readSessionToken, setOidcTransactionCookie, setSessionCookie, clearOidcTransactionCookie } from "./cookies";
 import { CurrentUser } from "./current-user.decorator";
+import { appUrl, oidcCallbackUrl, oidcErrorCode, oidcSignInErrorUrl } from "./oidc-flow";
+import { OidcService } from "./oidc.service";
 import type { SessionMeta } from "./session.service";
 import { SessionService } from "./session.service";
 
@@ -64,10 +68,13 @@ const loginBody: SchemaObject = {
 @Controller("auth")
 @UseGuards(AuthRateLimitGuard)
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly auth: AuthService,
     private readonly accounts: AccountMailService,
     private readonly sessions: SessionService,
+    private readonly oidc: OidcService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -93,6 +100,55 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     return this.issue(this.auth.login(body, metaFrom(request)), response);
+  }
+
+  @Get("oidc")
+  @ApiOperation({
+    summary: "Whether Seven Labs ID sign-in is enabled",
+    description:
+      "Password login stays available either way. A Seven Labs account does not create a 7Chat user or set staff.",
+  })
+  oidcStatus() {
+    return { enabled: this.env.OIDC_ENABLED };
+  }
+
+  @Get("oidc/start")
+  @ApiOperation({
+    summary: "Redirect the browser to Seven Labs ID",
+    description:
+      "Authorization code with S256 PKCE. The code verifier stays in an httpOnly cookie on this host. 404 while OIDC_ENABLED is false.",
+  })
+  async oidcStart(@Res() response: Response): Promise<void> {
+    if (!this.env.OIDC_ENABLED) throw new NotFoundException();
+    try {
+      const started = await this.oidc.begin();
+      setOidcTransactionCookie(response, this.env, started.transaction);
+      response.redirect(302, started.url);
+    } catch (error) {
+      this.redirectOidcError(response, error);
+    }
+  }
+
+  @Get("oidc/callback")
+  @ApiOperation({
+    summary: "Finish Seven Labs ID sign-in and set the 7Chat session cookie",
+    description:
+      "Exchanges the code on the server and links an existing 7Chat account. The Keycloak tokens are not sent to the browser. 404 while OIDC_ENABLED is false.",
+  })
+  async oidcCallback(@Req() request: Request, @Res() response: Response): Promise<void> {
+    if (!this.env.OIDC_ENABLED) throw new NotFoundException();
+    const transaction = readOidcTransactionCookie(request);
+    clearOidcTransactionCookie(response, this.env);
+    try {
+      const settings = oidcSettings(this.env);
+      if (!settings) throw new NotFoundException();
+      const identity = await this.oidc.finish(oidcCallbackUrl(settings.redirectUri, request.originalUrl), transaction);
+      const session = await this.auth.signInWithOidc(identity, metaFrom(request));
+      setSessionCookie(response, this.env, session.sessionToken);
+      response.redirect(302, appUrl(this.env.PUBLIC_APP_URL, "/"));
+    } catch (error) {
+      this.redirectOidcError(response, error);
+    }
   }
 
   @Post("logout")
@@ -171,6 +227,13 @@ export class AuthController {
     const session = await pending;
     setSessionCookie(response, this.env, session.sessionToken);
     return session;
+  }
+
+  private redirectOidcError(response: Response, error: unknown): void {
+    const code = oidcErrorCode(error);
+    this.logger.warn(`Seven Labs ID sign-in failed: ${code}`);
+    if (response.headersSent) return;
+    response.redirect(302, oidcSignInErrorUrl(this.env.PUBLIC_APP_URL, code));
   }
 }
 

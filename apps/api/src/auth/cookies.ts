@@ -1,5 +1,9 @@
 import { resolveCookieSecure, type ApiEnv } from "@7chat/config";
 import type { CookieOptions, Request, Response } from "express";
+import { decodeOidcTransaction, encodeOidcTransaction, type OidcTransaction } from "./oidc-flow";
+
+export const OIDC_TRANSACTION_COOKIE = "7chat_oidc";
+const OIDC_TRANSACTION_MAX_AGE_MS = 10 * 60 * 1000;
 
 export function sessionCookieOptions(env: ApiEnv): CookieOptions {
   return {
@@ -23,6 +27,35 @@ export function clearSessionCookie(res: Response, env: ApiEnv): void {
     sameSite: options.sameSite,
     path: options.path,
   });
+}
+
+export function oidcTransactionCookieOptions(env: ApiEnv): CookieOptions {
+  return {
+    httpOnly: true,
+    secure: resolveCookieSecure(env),
+    sameSite: "lax",
+    path: "/api/v1/auth/oidc",
+    maxAge: OIDC_TRANSACTION_MAX_AGE_MS,
+  };
+}
+
+export function setOidcTransactionCookie(res: Response, env: ApiEnv, transaction: OidcTransaction): void {
+  res.cookie(OIDC_TRANSACTION_COOKIE, encodeOidcTransaction(transaction), oidcTransactionCookieOptions(env));
+}
+
+export function clearOidcTransactionCookie(res: Response, env: ApiEnv): void {
+  const options = oidcTransactionCookieOptions(env);
+  res.clearCookie(OIDC_TRANSACTION_COOKIE, {
+    httpOnly: options.httpOnly,
+    secure: options.secure,
+    sameSite: options.sameSite,
+    path: options.path,
+  });
+}
+
+export function readOidcTransactionCookie(req: Request): OidcTransaction | null {
+  const cookie = req.cookies?.[OIDC_TRANSACTION_COOKIE];
+  return typeof cookie === "string" ? decodeOidcTransaction(cookie) : null;
 }
 
 export function tokenFromCookieHeader(header: string | undefined, cookieName: string): string | null {

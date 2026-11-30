@@ -6,6 +6,7 @@
 
 - Register with email, username, and password. Passwords are hashed with Argon2id.
 - Log in with email or username. Log out. `GET /api/v1/auth/me` reads the session.
+- Optional local sign-in with Seven Labs ID. It is off until `OIDC_ENABLED=true`. The password form stays. See [Seven Labs ID sign-in](#seven-labs-id-sign-in-local) below.
 - Web sessions use an httpOnly cookie. The same session is a bearer token. The Android app stores it in encrypted platform storage and sends it on later calls.
 - Server-side validation (Zod), a CORS allowlist, and a rate limit on auth routes.
 - PostgreSQL via Prisma. Redis is used for rate limits, presence, and the mail queue when it is up.
@@ -22,7 +23,7 @@
 
 ## What does not work yet
 
-TOTP and WebAuthn still return 501. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or web push. A hidden tab can show a local alert for a mention or direct message after you turn it on from the notifications page. The service worker does not cache API responses, does not store message text, and does not deliver push. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no TURN and no end-to-end encryption. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. The Android app registers, signs in, and sends and reads text-channel messages. Voice, forums, direct messages, and a store release are not in that app. No emulator system image is installed. The keyword list is not a machine-learning moderator, and reports are a queue rather than a trust-and-safety case system. Bots do not receive an outgoing HTTP callback, and there is no public bot directory. Grafana does not ship logs. See [ROADMAP.md](ROADMAP.md).
+TOTP and WebAuthn still return 501. Message attachments use local disk unless S3 is configured, and they are not scanned for malware. Search is Postgres full-text. In-app notifications do not send email or web push. A hidden tab can show a local alert for a mention or direct message after you turn it on from the notifications page. The service worker does not cache API responses, does not store message text, and does not deliver push. Without `SMTP_URL`, verification and reset messages stay in the outbox and are not sent to an inbox. There is no TURN and no end-to-end encryption. LiveKit tokens are minted by the API, and a room connects only when the LiveKit server in the `realtime` profile is reachable. Socket.IO runs inside the API process. `apps/gateway` still prints a status and exits. The Android app registers, signs in with the password form, and sends and reads text-channel messages. It does not use Seven Labs ID. Voice, forums, direct messages, and a store release are not in that app. No emulator system image is installed. The keyword list is not a machine-learning moderator, and reports are a queue rather than a trust-and-safety case system. Bots do not receive an outgoing HTTP callback, and there is no public bot directory. Grafana does not ship logs. Seven Labs ID sign-in is a local flag, not a login change on https://chat.seven-labs.com. See [ROADMAP.md](ROADMAP.md).
 
 ## Workspace
 
@@ -54,6 +55,42 @@ pnpm dev
 - OpenAPI: http://localhost:3001/api/docs
 
 The Vite server proxies `/api` to the API so the session cookie is first-party. `pnpm dev` builds shared packages first.
+
+## Seven Labs ID sign-in (local)
+
+Password login is unchanged while `OIDC_ENABLED` is false, which is the default. Turning the flag on adds a **Sign in with Seven Labs ID** link on the web sign-in page. The API then uses Keycloak's authorization code flow with S256 PKCE (`openid-client`). The browser is sent to Seven Labs ID. Keycloak redirects back to this app. The API exchanges the code and sets the existing `7chat_session` cookie. Keycloak tokens stay on the server. The Keycloak session cookie stays on the identity host. 7Chat does not read it.
+
+A Seven Labs account does not create a 7Chat user, set `staff`, or join a community. The first successful sign-in stores Keycloak's `sub` on the 7Chat user whose email matches the verified email. Later sign-ins use that subject. Messages, memberships, and the password hash stay on that row. If no 7Chat user has that email, the sign-in stops and the password form still works. Register with that email first. Bot accounts are rejected. Realm roles are ignored.
+
+The staff app and the Android app keep the password form. Leave `VITE_API_BASE_URL` empty so the sign-in navigation and the session cookie stay on the web origin.
+
+This does not register a client on https://id.seven-labs.com and it does not change https://chat.seven-labs.com.
+
+### Run it
+
+1. Start Seven Labs ID from the `7id` repository (`docker compose up --build --wait`) and open http://localhost:8080. Use `localhost`, not `127.0.0.1`.
+2. Register public client `7chat` at http://localhost:8080/manage as the local operator. Standard flow, S256 PKCE, no client roles. Redirect URIs, exact:
+
+   - `http://localhost:5173/api/v1/auth/oidc/callback`
+   - `http://127.0.0.1:5173/api/v1/auth/oidc/callback`
+
+   A fresh Keycloak volume does not include this client. The local operator can add it. No roles are required, and none should be added for 7Chat access.
+3. Create a Seven Labs account and verify the email in Mailpit (http://127.0.0.1:8025), or use the local operator account from the 7id README. The operator role does not make that person a 7Chat staff user.
+4. In 7Chat, register the same email with the existing form.
+5. In `.env`:
+
+```bash
+OIDC_ENABLED=true
+OIDC_ISSUER=http://localhost:8080/realms/sevenlabs
+OIDC_CLIENT_ID=7chat
+OIDC_REDIRECT_URI=http://localhost:5173/api/v1/auth/oidc/callback
+```
+
+6. `pnpm dev`, then open http://localhost:5173/sign-in. Use **Sign in with Seven Labs ID**. You land in the 7Chat account that already had that email.
+
+### Roll back
+
+Set `OIDC_ENABLED=false` and restart the API. The button goes away. Sign in with email or username and the existing password. `oidcSubject` can stay on the user row. It is not read while the flag is off. Password hashes are not replaced by the OpenID Connect sign-in.
 
 ## Docker Compose
 

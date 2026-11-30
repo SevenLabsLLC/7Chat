@@ -51,6 +51,10 @@ AUTH_RATE_LIMIT_MAX: 20,
   PUBLIC_APP_URL: "http://localhost:5173",
   MAIL_FROM: "7Chat <noreply@localhost>",
   SMTP_URL: undefined,
+  OIDC_ENABLED: false,
+  OIDC_ISSUER: undefined,
+  OIDC_CLIENT_ID: "7chat",
+  OIDC_REDIRECT_URI: undefined,
 } satisfies ApiEnv;
 
 describe("PasswordService", () => {

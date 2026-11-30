@@ -14,6 +14,45 @@ function stringWithDefault(fallback: string) {
   );
 }
 
+const optionalString = z.preprocess(
+  (value) => (value === undefined || value === "" ? undefined : value),
+  z.string().min(1).optional(),
+);
+
+function localHttpHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+}
+
+function absoluteUrl(value: string | undefined, path: (string | number)[], ctx: z.RefinementCtx): URL | null {
+  if (!value) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: `${path.join(".")} is required when OIDC_ENABLED=true` });
+    return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: `${path.join(".")} must be an absolute URL` });
+    return null;
+  }
+  if (url.username || url.password) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: `${path.join(".")} must not include a username or password` });
+    return null;
+  }
+  if (url.protocol === "http:") {
+    if (!localHttpHost(url.hostname)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path,
+        message: `${path.join(".")} must use https, or http on localhost`,
+      });
+    }
+  } else if (url.protocol !== "https:") {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: `${path.join(".")} must be http or https` });
+  }
+  return url;
+}
+
 function boolWithDefault(fallback: boolean) {
   return z.preprocess((value) => {
     if (value === undefined || value === "") return fallback;
@@ -104,6 +143,38 @@ export const apiEnvSchema = z.object({
     (value) => (value === undefined || value === "" ? undefined : value),
     z.string().min(1).optional(),
   ),
+  /// Off by default. Password login stays available either way.
+  OIDC_ENABLED: boolWithDefault(false),
+  OIDC_ISSUER: optionalString,
+  OIDC_CLIENT_ID: stringWithDefault("7chat"),
+  OIDC_REDIRECT_URI: optionalString,
+}).superRefine((value, ctx) => {
+  if (!value.OIDC_ENABLED) return;
+  const issuer = absoluteUrl(value.OIDC_ISSUER, ["OIDC_ISSUER"], ctx);
+  if (issuer) {
+    if (issuer.search || issuer.hash || !/^\/realms\/[A-Za-z0-9][A-Za-z0-9_-]*$/.test(issuer.pathname)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["OIDC_ISSUER"],
+        message: "OIDC_ISSUER must be a Keycloak realm issuer, such as http://localhost:8080/realms/sevenlabs",
+      });
+    }
+  }
+  const redirect = absoluteUrl(value.OIDC_REDIRECT_URI, ["OIDC_REDIRECT_URI"], ctx);
+  if (redirect && (redirect.search || redirect.hash || redirect.pathname !== "/api/v1/auth/oidc/callback")) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["OIDC_REDIRECT_URI"],
+      message: "OIDC_REDIRECT_URI must be the /api/v1/auth/oidc/callback path on the web origin",
+    });
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value.OIDC_CLIENT_ID)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["OIDC_CLIENT_ID"],
+      message: "OIDC_CLIENT_ID must be a client id",
+    });
+  }
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
@@ -138,6 +209,24 @@ export function resolveCookieSecure(env: Pick<ApiEnv, "COOKIE_SECURE" | "NODE_EN
   if (env.COOKIE_SECURE === "true") return true;
   if (env.COOKIE_SECURE === "false") return false;
   return env.NODE_ENV === "production";
+}
+
+export interface OidcSettings {
+  issuer: string;
+  clientId: string;
+  redirectUri: string;
+}
+
+/** Null while Seven Labs ID sign-in is off. Password login does not read this. */
+export function oidcSettings(
+  env: Pick<ApiEnv, "OIDC_ENABLED" | "OIDC_ISSUER" | "OIDC_CLIENT_ID" | "OIDC_REDIRECT_URI">,
+): OidcSettings | null {
+  if (!env.OIDC_ENABLED || !env.OIDC_ISSUER || !env.OIDC_REDIRECT_URI) return null;
+  return {
+    issuer: env.OIDC_ISSUER,
+    clientId: env.OIDC_CLIENT_ID,
+    redirectUri: env.OIDC_REDIRECT_URI,
+  };
 }
 
 export function resolveSwaggerEnabled(env: Pick<ApiEnv, "ENABLE_SWAGGER" | "NODE_ENV">): boolean {

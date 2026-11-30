@@ -6,6 +6,7 @@ import { AuthController } from "./auth.controller";
 import { AuthGuard } from "./auth.guard";
 import { AuthService } from "./auth.service";
 import { BotCredentialService } from "./bot-credential.service";
+import { OidcService } from "./oidc.service";
 import { PasswordService } from "./password.service";
 import { PermissionsGuard } from "./permissions.guard";
 import { SessionService } from "./session.service";
@@ -17,6 +18,7 @@ import { UserOnlyGuard } from "./user-only.guard";
   providers: [
     AuthService,
     AccountMailService,
+    OidcService,
     PasswordService,
     SessionService,
     AuthGuard,

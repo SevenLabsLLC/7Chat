@@ -62,6 +62,10 @@ model User {
   username                String                   @unique
   displayName             String
   passwordHash            String
+  /// Keycloak issuer that linked this row. Null until a Seven Labs ID sign-in links it.
+  oidcIssuer              String?
+  /// Keycloak `sub` for that issuer. Unique with oidcIssuer. Null until linked.
+  oidcSubject             String?
   emailVerifiedAt         DateTime?
   staff                   Boolean                  @default(false)
   bio                     String                   @default("")
@@ -122,6 +126,8 @@ model User {
   createdWebhooks         IncomingWebhook[]        @relation("WebhookCreator")
   installedBots           BotInstall[]             @relation("BotInstaller")
   commandInvocations      CommandInteraction[]     @relation("InteractionInvoker")
+
+  @@unique([oidcIssuer, oidcSubject])
 }
 
 /// Opaque session. tokenHash is SHA-256 of the cookie/bearer secret. The raw token is never stored.

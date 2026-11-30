@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Seven Labs ID sign-in
+
+- The web sign-in page can send the browser to a local Keycloak realm when `OIDC_ENABLED=true`. The API uses authorization code with S256 PKCE and then sets the existing session cookie. The flag defaults to off.
+- A verified email links the Keycloak subject to the 7Chat user that already has that email. Messages and the password hash stay. An unknown email does not get an account. Staff and community roles are still 7Chat's. Android still uses the password form. This is not a change to https://chat.seven-labs.com.
+
 ## Unreleased — Android text app
 
 - The device app in `apps/android` registers, signs in, and stores the bearer token in encrypted platform storage. It lists communities, creates or joins one, opens a text channel, and sends and reads messages. The server still checks who can read and send.

@@ -151,6 +151,17 @@ Status: the items below are implemented and covered by tests that were run, plus
 
 Not in this milestone: TOTP, WebAuthn, CAPTCHA, revoking other sessions on login, a managed database, horizontal scaling, a scheduled offsite backup, a container image scan, log shipping, TURN, and a live deploy.
 
+## Seven Labs ID sign-in
+
+Status: local pilot behind `OIDC_ENABLED`. The default is off, so password login stays the login. This does not change https://chat.seven-labs.com or https://id.seven-labs.com. A checked item is what this tree does.
+
+- [x] Web sign-in can start OpenID Connect authorization code with S256 PKCE. `openid-client` builds the request, exchanges the code, and checks the ID token. The client is public and has no secret
+- [x] The 7Chat session is still the httpOnly `7chat_session` cookie. The PKCE verifier is a separate httpOnly cookie on this host. Keycloak's cookie is not read
+- [x] An existing user is linked by Keycloak `sub`, or on the first success by verified email. The user id, password hash, staff flag, memberships, and messages stay on that row
+- [x] A Seven Labs account with no matching 7Chat user does not get a session. Realm roles are not staff and are not community roles. Bot accounts are rejected
+- [x] The password form, the staff app, and the Android password login stay
+- [ ] A client on the production identity host. Local registration of client `7chat` is a step in the README, not a deploy
+
 ## Profile and community images
 
 Status: implemented and covered by API tests that were run. A checked item is what the code does. These files are not malware-scanned. Older `http(s)` URL values still render.
