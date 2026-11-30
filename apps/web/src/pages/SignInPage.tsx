@@ -1,14 +1,16 @@
 import type * as React from "react";
 import { ApiError } from "@7chat/sdk";
 import { loginSchema } from "@7chat/validation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthLayout } from "@/components/auth/AuthLayout";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
+import { oidcSignInMessage } from "@/lib/oidc-sign-in";
+import { cn } from "@/lib/utils";
 import { useSession } from "@/stores/session";
 
 export function SignInPage() {
@@ -20,6 +22,13 @@ export function SignInPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [params] = useSearchParams();
+  const oidcMessage = oidcSignInMessage(params.get("oidc"));
+  const oidc = useQuery({
+    queryKey: ["oidc-enabled"],
+    queryFn: () => api.oidcStatus(),
+    retry: false,
+  });
 
   if (status === "authenticated") return <Navigate to="/" replace />;
 
@@ -58,6 +67,22 @@ export function SignInPage() {
       }
     >
       <form className="space-y-4" onSubmit={onSubmit}>
+        {oidc.data?.enabled ? (
+          <div className="space-y-4">
+            <a className={cn(buttonVariants({ variant: "secondary" }), "w-full")} href="/api/v1/auth/oidc/start">
+              Sign in with Seven Labs ID
+            </a>
+            <p className="text-sm text-muted">
+              Use the Seven Labs account whose verified email matches a 7Chat account. Communities and staff stay on
+              that account. The password form below still signs in.
+            </p>
+          </div>
+        ) : null}
+        {oidcMessage ? (
+          <p className="text-sm text-danger" role="alert">
+            {oidcMessage}
+          </p>
+        ) : null}
         <div className="space-y-2">
           <Label htmlFor="identifier">Email or username</Label>
           <Input

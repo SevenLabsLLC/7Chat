@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseApiEnv, parseCorsOrigins, parseStaffEmails, resolveCookieSecure, resolveSwaggerEnabled } from "./index";
+import { oidcSettings, parseApiEnv, parseCorsOrigins, parseStaffEmails, resolveCookieSecure, resolveSwaggerEnabled } from "./index";
 
 describe("parseApiEnv", () => {
   it("requires a database url and applies defaults", () => {
@@ -18,6 +18,10 @@ describe("parseApiEnv", () => {
     expect(env.PUBLIC_APP_URL).toBe("http://localhost:5173");
     expect(env.STAFF_EMAILS).toBe("");
     expect(env.SMTP_URL).toBeUndefined();
+    expect(env.OIDC_ENABLED).toBe(false);
+    expect(env.OIDC_CLIENT_ID).toBe("7chat");
+    expect(env.OIDC_ISSUER).toBeUndefined();
+    expect(oidcSettings(env)).toBeNull();
   });
 
   it("rejects a missing database url", () => {
@@ -38,6 +42,48 @@ describe("parseApiEnv", () => {
     expect(env.RATE_LIMIT_REQUIRE_REDIS).toBe(true);
     expect(resolveCookieSecure(env)).toBe(false);
     expect(resolveSwaggerEnabled(env)).toBe(false);
+  });
+});
+
+describe("Seven Labs ID settings", () => {
+  const database = { DATABASE_URL: "postgresql://localhost/7chat" };
+
+  it("accepts the local Keycloak issuer and the web callback", () => {
+    const env = parseApiEnv({
+      ...database,
+      OIDC_ENABLED: "true",
+      OIDC_ISSUER: "http://localhost:8080/realms/sevenlabs",
+      OIDC_REDIRECT_URI: "http://localhost:5173/api/v1/auth/oidc/callback",
+    });
+    expect(oidcSettings(env)).toEqual({
+      issuer: "http://localhost:8080/realms/sevenlabs",
+      clientId: "7chat",
+      redirectUri: "http://localhost:5173/api/v1/auth/oidc/callback",
+    });
+  });
+
+  it("rejects a public http issuer and a redirect that is not the callback", () => {
+    expect(() =>
+      parseApiEnv({
+        ...database,
+        OIDC_ENABLED: "true",
+        OIDC_ISSUER: "http://id.example/realms/sevenlabs",
+        OIDC_REDIRECT_URI: "http://localhost:5173/sign-in",
+      }),
+    ).toThrow(/OIDC_ISSUER/);
+    expect(() =>
+      parseApiEnv({
+        ...database,
+        OIDC_ENABLED: "true",
+        OIDC_ISSUER: "http://localhost:8080/realms/sevenlabs",
+      }),
+    ).toThrow(/OIDC_REDIRECT_URI/);
+  });
+
+  it("ignores issuer values while the flag is off", () => {
+    const env = parseApiEnv({ ...database, OIDC_ISSUER: "not a url", OIDC_ENABLED: "false" });
+    expect(env.OIDC_ENABLED).toBe(false);
+    expect(oidcSettings(env)).toBeNull();
   });
 });
 

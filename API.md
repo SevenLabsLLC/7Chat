@@ -63,6 +63,20 @@ Body: `identifier` (email or username), `password`.
 
 `200` with the same session payload as register. `401` with `Invalid email/username or password` for unknown users and bad passwords.
 
+### Seven Labs ID
+
+Off unless `OIDC_ENABLED=true`. Password login and the Android bearer session stay as they are. The web app shows the extra button only when this flag is on. The staff app does not.
+
+`GET /api/v1/auth/oidc` returns `{ "enabled": false }` by default. No session.
+
+`GET /api/v1/auth/oidc/start` redirects the browser to the Keycloak authorization endpoint with S256 PKCE. The code verifier, state, and nonce are an httpOnly cookie on this host (`7chat_oidc`, path `/api/v1/auth/oidc`, ten minutes). `404` while the flag is off. If Keycloak cannot be reached, the browser is sent to `{PUBLIC_APP_URL}/sign-in?oidc=unavailable`.
+
+`GET /api/v1/auth/oidc/callback` exchanges the code on the server, checks the ID token through `openid-client`, and sets `7chat_session`. The response is a redirect to `{PUBLIC_APP_URL}/`. The session token is not put in the URL. Keycloak access and refresh tokens are not stored and are not sent to the browser.
+
+Linking uses the verified email, then the stored `sub`. The user id does not change, so messages and memberships stay. `staff` is not taken from the token. A missing 7Chat account is `sign-in?oidc=not_linked` and does not insert a user. An unverified email, a bot, or an email already linked to another subject does not get a session. `404` while the flag is off.
+
+Issuer, client id, and redirect URI come from `OIDC_ISSUER`, `OIDC_CLIENT_ID` (default `7chat`), and `OIDC_REDIRECT_URI`. The redirect path is `/api/v1/auth/oidc/callback`. `http` is accepted only for `localhost` and `127.0.0.1`. Scopes are `openid email profile`. Realm roles are ignored.
+
 ### `POST /api/v1/auth/logout`
 
 Revokes the session from the cookie or `Authorization: Bearer` and clears the cookie. Idempotent. `200` `{ "ok": true }`.

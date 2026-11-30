@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ApiEnv } from "@7chat/config";
-import { sessionCookieOptions } from "./cookies";
+import { sessionCookieOptions, oidcTransactionCookieOptions } from "./cookies";
 
 function env(overrides: Partial<ApiEnv> = {}): ApiEnv {
   return {
@@ -52,6 +52,10 @@ function env(overrides: Partial<ApiEnv> = {}): ApiEnv {
     PUBLIC_APP_URL: "http://localhost:5173",
     MAIL_FROM: "7Chat <noreply@localhost>",
     SMTP_URL: undefined,
+    OIDC_ENABLED: false,
+    OIDC_ISSUER: undefined,
+    OIDC_CLIENT_ID: "7chat",
+    OIDC_REDIRECT_URI: undefined,
     ...overrides,
   };
 }
@@ -67,5 +71,14 @@ describe("session cookies", () => {
 
   it("sets Secure in production when COOKIE_SECURE is auto", () => {
     expect(sessionCookieOptions(env({ NODE_ENV: "production" })).secure).toBe(true);
+  });
+
+  it("keeps the OpenID Connect transaction on this host only", () => {
+    const options = oidcTransactionCookieOptions(env());
+    expect(options.httpOnly).toBe(true);
+    expect(options.sameSite).toBe("lax");
+    expect(options.path).toBe("/api/v1/auth/oidc");
+    expect(options.secure).toBe(false);
+    expect(options.maxAge).toBe(10 * 60 * 1000);
   });
 });

@@ -6,6 +6,7 @@ import { toPublicUser } from "../common/public-user";
 import { PrismaService } from "../prisma/prisma.service";
 import { PasswordService } from "./password.service";
 import { SessionService, type SessionMeta } from "./session.service";
+import { OidcFlowError, decideOidcLink, type OidcIdentity } from "./oidc-flow";
 
 @Injectable()
 export class AuthService {
@@ -59,6 +60,41 @@ export class AuthService {
       throw new UnauthorizedException("Invalid email/username or password");
     }
 
+    const session = await this.sessions.create(user.id, meta);
+    return { user: toPublicUser(user), ...session };
+  }
+
+  /**
+   * Issues a 7Chat session for a Keycloak identity. Does not create a user,
+   * change the password hash, or set staff. Community membership stays on the row.
+   */
+  async signInWithOidc(identity: OidcIdentity, meta: SessionMeta): Promise<AuthSession> {
+    const bySubject = await this.prisma.user.findUnique({
+      where: {
+        oidcIssuer_oidcSubject: { oidcIssuer: identity.issuer, oidcSubject: identity.subject },
+      },
+    });
+    const byEmail = await this.prisma.user.findUnique({ where: { email: identity.email } });
+    const decision = decideOidcLink({ identity, bySubject, byEmail });
+    if (decision.action === "reject") throw new OidcFlowError(decision.reason);
+
+    let userId = decision.userId;
+    if (decision.linkSubject) {
+      const linked = await this.prisma.user.updateMany({
+        where: { id: decision.userId, oidcSubject: null },
+        data: { oidcIssuer: identity.issuer, oidcSubject: identity.subject },
+      });
+      if (linked.count !== 1) {
+        const current = await this.prisma.user.findUnique({ where: { id: decision.userId } });
+        if (!current || current.oidcIssuer !== identity.issuer || current.oidcSubject !== identity.subject) {
+          throw new OidcFlowError("linked_elsewhere");
+        }
+      }
+      userId = decision.userId;
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.bot) throw new OidcFlowError(user?.bot ? "bot" : "not_linked");
     const session = await this.sessions.create(user.id, meta);
     return { user: toPublicUser(user), ...session };
   }
