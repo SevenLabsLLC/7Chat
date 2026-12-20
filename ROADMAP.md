@@ -1,6 +1,6 @@
 # Roadmap
 
-Status below describes the code in this repository. Milestone 1 and Milestone 2 record what those releases shipped. Milestone 6 is the current product. A checked item is in the tree. Unchecked items are not built.
+Status below describes the code in this repository. Milestone 1 and Milestone 2 record what those releases shipped. Milestone 7 hardening, later web-shell work, profile images, appearance, the composer, the quick switcher, browser alerts, the Android text app, and optional Seven Labs ID sign-in are also in the tree. A checked item is in the tree. Unchecked items are not built. Phase 1 of the later overhaul is the audit and the authorization fixes in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).
 
 ## Milestone 1 — Foundation
 

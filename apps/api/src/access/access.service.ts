@@ -271,6 +271,66 @@ export class AccessService {
     return [...ids];
   }
 
+  /**
+   * User ids that may receive live events for this conversation.
+   * Channel and thread events go only to members who still have ViewChannel.
+   */
+  async realtimeUserIds(access: ConversationAccess): Promise<string[]> {
+    if (access.communityId && access.channelId) {
+      return this.channelViewerIds(access.communityId, access.channelId);
+    }
+    return access.memberIds;
+  }
+
+  async channelViewerIds(communityId: string, channelId: string): Promise<string[]> {
+    const [community, assignments, channel] = await Promise.all([
+      this.prisma.community.findUnique({
+        where: { id: communityId },
+        include: { roles: true, members: { select: { userId: true } } },
+      }),
+      this.prisma.roleAssignment.findMany({
+        where: { communityId },
+        select: { userId: true, roleId: true },
+      }),
+      this.prisma.channel.findUnique({
+        where: { id: channelId },
+        include: { overrides: true },
+      }),
+    ]);
+    if (!community || !channel || channel.communityId !== communityId) return [];
+    const overrides: ChannelOverrideGrant[] = channel.overrides.map((override) => ({
+      targetType: override.targetType,
+      targetId: override.targetId,
+      allow: override.allow,
+      deny: override.deny,
+    }));
+    const rolesByUser = new Map<string, Set<string>>();
+    for (const assignment of assignments) {
+      const set = rolesByUser.get(assignment.userId) ?? new Set<string>();
+      set.add(assignment.roleId);
+      rolesByUser.set(assignment.userId, set);
+    }
+    return community.members.flatMap((member) => {
+      const assigned = rolesByUser.get(member.userId) ?? new Set<string>();
+      const grants: RoleGrant[] = community.roles
+        .filter((role) => role.isDefault || assigned.has(role.id))
+        .map((role) => ({
+          id: role.id,
+          allow: role.allow,
+          deny: role.deny,
+          position: role.position,
+          isDefault: role.isDefault,
+        }));
+      const permissions = resolveChannelPermissions({
+        isOwner: community.ownerId === member.userId,
+        userId: member.userId,
+        roles: grants,
+        overrides,
+      });
+      return hasPermission(permissions, Permission.ViewChannel) ? [member.userId] : [];
+    });
+  }
+
   async isBlocked(leftId: string, rightId: string): Promise<boolean> {
     const row = await this.prisma.userRelation.findFirst({
       where: {

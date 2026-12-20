@@ -1,13 +1,7 @@
 # Tests
 
-Unit tests live next to the packages they cover:
+`pnpm test` builds shared packages, generates the Prisma client, and runs every package or app that has a `test` script. API integration tests need PostgreSQL. Redis should be running.
 
-- `packages/validation` — registration and login schemas
-- `packages/permissions` — bit checks
-- `packages/config` — environment parsing
-- `packages/sdk` — auth client requests
-- `apps/api/src` — argon2id hashing, session token hashing, cookie flags, in-memory rate limit, permission guard
+See [docs/TESTING.md](../docs/TESTING.md) for the commands, the files that ran, and what is still skipped.
 
-`apps/api/test/auth.integration.spec.ts` boots the Nest app against PostgreSQL and Redis. It applies `prisma migrate deploy` and covers register, cookie session, bearer session, logout, and rejected credentials.
-
-`tests/e2e` is a Playwright scaffold. Browsers are not installed in Milestone 1, and CI does not run it. The spec is skipped.
+`tests/e2e` is a Playwright scaffold. Browsers are not installed, and CI does not run it. The spec is skipped.

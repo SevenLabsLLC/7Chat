@@ -141,7 +141,8 @@ export class MessagesService {
       communityId: input.communityId,
       channelId: input.channelId,
     });
-    this.realtime.messageCreated(view, { communityId: input.communityId });
+    const userIds = await this.access.channelViewerIds(input.communityId, input.channelId);
+    this.realtime.messageCreated(view, { userIds });
     return view;
   }
 
@@ -315,7 +316,7 @@ export class MessagesService {
       channelId: access.channelId,
     });
     if (options?.broadcast !== false) {
-      const audience = audienceOf(access);
+      const audience = await this.realtimeAudience(access);
       this.realtime.messageCreated(view, audience);
       if (access.kind === "thread" && access.parentMessageId && access.parentConversationId) {
         const replyCount = await this.prisma.message.count({ where: { conversationId, deletedAt: null } });
@@ -365,7 +366,7 @@ export class MessagesService {
       });
     });
     const view = await this.presentById(userId, conversationId, messageId);
-    this.realtime.messageUpdated(view, audienceOf(access));
+    this.realtime.messageUpdated(view, await this.realtimeAudience(access));
     return view;
   }
 
@@ -378,7 +379,7 @@ export class MessagesService {
       throw new ForbiddenException("You cannot delete this message");
     }
     await this.prisma.message.update({ where: { id: messageId }, data: { deletedAt: new Date() } });
-    this.realtime.messageDeleted(conversationId, messageId, audienceOf(access));
+    this.realtime.messageDeleted(conversationId, messageId, await this.realtimeAudience(access));
     return { ok: true as const };
   }
 
@@ -554,9 +555,9 @@ export class MessagesService {
     if (!message) throw new NotFoundException("Message not found");
     return message;
   }
+
+  async realtimeAudience(access: ConversationAccess): Promise<{ userIds: string[] }> {
+    return { userIds: await this.access.realtimeUserIds(access) };
+  }
 }
 
-export function audienceOf(access: ConversationAccess): { communityId?: string | null; userIds?: string[] } {
-  if (access.communityId) return { communityId: access.communityId };
-  return { userIds: access.memberIds };
-}

@@ -224,7 +224,7 @@ A caller who is not a member of a direct or group conversation gets 403. A calle
 
 Path: `/socket.io` on the API origin. The web dev server and the Compose web image proxy that path.
 
-The handshake must carry the session cookie or `auth.token` / `Authorization: Bearer`. Otherwise the connection fails with `Authentication required`.
+The handshake must carry the session cookie or `auth.token` / `Authorization: Bearer`. Otherwise the connection fails with `Authentication required`. Message, reaction, poll, and thread events are delivered to the user rooms of people who can read that conversation. A private channel is not broadcast to every community member. Logout, password reset, and staff session revoke disconnect the matching sockets.
 
 Client events: `community:join` `{ communityId }`, `conversation:join` and `conversation:leave` `{ conversationId }`, `typing:start` `{ conversationId }`, `presence:ping`.
 

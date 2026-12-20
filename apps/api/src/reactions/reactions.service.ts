@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { ReactionSummary } from "@7chat/types";
 import { AccessService } from "../access/access.service";
-import { audienceOf } from "../messages/messages.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 
@@ -38,7 +37,7 @@ export class ReactionsService {
   ) {
     const reactions = await this.summary(messageId);
     const payload = { conversationId, messageId, reactions };
-    this.realtime.reactionUpdated(payload, audienceOf(access));
+    this.realtime.reactionUpdated(payload, { userIds: await this.access.realtimeUserIds(access) });
     return payload;
   }
 

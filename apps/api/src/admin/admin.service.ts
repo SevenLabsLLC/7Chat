@@ -1,10 +1,14 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import type { AdminCommunityRow, AdminUserRow } from "@7chat/types";
 import { PrismaService } from "../prisma/prisma.service";
+import { SessionService } from "../auth/session.service";
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sessions: SessionService,
+  ) {}
 
   async users(): Promise<{ users: AdminUserRow[] }> {
     const users = await this.prisma.user.findMany({
@@ -56,10 +60,7 @@ export class AdminService {
   async revokeSessions(userId: string): Promise<{ ok: true; revoked: number }> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
     if (!user) throw new NotFoundException("User not found");
-    const result = await this.prisma.session.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    return { ok: true, revoked: result.count };
+    const revoked = await this.sessions.revokeAllForUser(userId);
+    return { ok: true, revoked };
   }
 }

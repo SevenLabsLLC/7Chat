@@ -18,9 +18,9 @@ import { SessionService } from "../auth/session.service";
 import { API_ENV } from "../env";
 import { PrismaService } from "../prisma/prisma.service";
 import { PresenceService } from "./presence.service";
+import { SocketSessionRegistry } from "./socket-session.registry";
 
 interface Audience {
-  communityId?: string | null;
   userIds?: string[];
 }
 
@@ -35,11 +35,13 @@ export class RealtimeGateway implements OnModuleDestroy {
     private readonly access: AccessService,
     private readonly presence: PresenceService,
     private readonly prisma: PrismaService,
+    private readonly sockets: SocketSessionRegistry,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   attach(io: Server): void {
     this.io = io;
+    this.sockets.attach(io);
     io.use((socket, next) => {
       void this.authenticate(socket)
         .then(() => next())
@@ -53,8 +55,7 @@ export class RealtimeGateway implements OnModuleDestroy {
     });
     this.pulse = setInterval(() => {
       for (const socket of io.sockets.sockets.values()) {
-        const userId = socket.data.userId as string | undefined;
-        if (userId) void this.presence.touch(userId);
+        void this.revalidate(socket);
       }
     }, 30_000);
     this.pulse.unref?.();
@@ -130,12 +131,10 @@ export class RealtimeGateway implements OnModuleDestroy {
     this.io.to(`user:${userId}`).emit("presence", payload);
   }
 
-  private emitMessage(event: string, payload: unknown, conversationId: string, audience: Audience): void {
+  private emitMessage(event: string, payload: unknown, _conversationId: string, audience: Audience): void {
     if (!this.io) return;
     const rooms = new Set<string>();
-    if (audience.communityId) rooms.add(`community:${audience.communityId}`);
     for (const userId of audience.userIds ?? []) rooms.add(`user:${userId}`);
-    if (rooms.size === 0) rooms.add(`conversation:${conversationId}`);
     for (const room of rooms) this.io.to(room).emit(event, payload);
   }
 
@@ -145,9 +144,25 @@ export class RealtimeGateway implements OnModuleDestroy {
     const user = await this.sessions.resolve(token);
     if (!user) throw new Error("Authentication required");
     socket.data.userId = user.id;
+    socket.data.sessionToken = token;
     socket.data.displayName = user.displayName;
     socket.data.preference = user.status;
     socket.data.customStatus = user.customStatus;
+  }
+
+  private async revalidate(socket: Socket): Promise<void> {
+    const token = socket.data.sessionToken as string | undefined;
+    const userId = socket.data.userId as string | undefined;
+    if (!token || !userId) {
+      socket.disconnect(true);
+      return;
+    }
+    const user = await this.sessions.resolve(token);
+    if (!user || user.id !== userId) {
+      socket.disconnect(true);
+      return;
+    }
+    await this.presence.touch(userId);
   }
 
   private async onConnection(socket: Socket): Promise<void> {
@@ -160,7 +175,14 @@ export class RealtimeGateway implements OnModuleDestroy {
       where: { userId },
       select: { communityId: true },
     });
-    for (const membership of memberships) await socket.join(`community:${membership.communityId}`);
+    for (const membership of memberships) {
+      try {
+        await this.access.assertCommunity(userId, membership.communityId, Permission.ViewCommunity);
+        await socket.join(`community:${membership.communityId}`);
+      } catch {
+        // Membership without ViewCommunity does not receive community presence.
+      }
+    }
     await this.publishPresence(userId);
     socket.emit("ready", { userId });
 

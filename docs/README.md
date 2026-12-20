@@ -12,4 +12,14 @@ Product documents live at the repository root so GitHub and agents find them wit
 - [CHANGELOG](../CHANGELOG.md)
 - [AGENTS](../AGENTS.md)
 
-Milestone 7 is the current server and web product. The Android app in `apps/android` signs in with a bearer token and can open a text channel. Voice is not in that app. Later items in the roadmap are not implemented.
+Phase 1 audit documents in this folder describe the same tree:
+
+- [CODEBASE_AUDIT.md](CODEBASE_AUDIT.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [DISCORD_FEATURE_PARITY.md](DISCORD_FEATURE_PARITY.md)
+- [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)
+- [SECURITY_AUDIT.md](SECURITY_AUDIT.md)
+- [TESTING.md](TESTING.md)
+- [DEPLOYMENT.md](DEPLOYMENT.md)
+
+The current server and web product includes accounts, communities, text, forums, direct messages, attachments, search, moderation, bots, LiveKit tokens, and the Milestone 7 hardening. The Android app signs in and can open a text channel. Voice is not in that app. Later items in the roadmap are not implemented. Messages are not end-to-end encrypted. Uploaded files are not malware-scanned.
