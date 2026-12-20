@@ -6,7 +6,7 @@ export function appendMessage(queryClient: QueryClient, message: MessageView) {
   queryClient.setQueryData<InfiniteData<MessagePage>>(["messages", message.conversationId], (current) => {
     if (!current) {
       return {
-        pages: [{ messages: [message], nextCursor: null }],
+        pages: [{ messages: [message], nextCursor: null, newerCursor: null }],
         pageParams: [undefined],
       };
     }
@@ -16,7 +16,9 @@ export function appendMessage(queryClient: QueryClient, message: MessageView) {
         ...current,
         pages: current.pages.map((page) => ({
           ...page,
-          messages: page.messages.map((item) => (item.id === message.id ? { ...message, bookmarked: item.bookmarked } : item)),
+          messages: page.messages.map((item) =>
+            item.id === message.id ? { ...message, bookmarked: item.bookmarked, pinned: message.pinned } : item,
+          ),
         })),
       };
     }
@@ -113,6 +115,19 @@ export function patchThread(queryClient: QueryClient, event: ThreadUpdateEvent, 
   });
 }
 
+export function setPinned(queryClient: QueryClient, conversationId: string, messageId: string, pinned: boolean) {
+  queryClient.setQueryData<InfiniteData<MessagePage>>(["messages", conversationId], (current) => {
+    if (!current) return current;
+    return {
+      ...current,
+      pages: current.pages.map((page) => ({
+        ...page,
+        messages: page.messages.map((item) => (item.id === messageId ? { ...item, pinned } : item)),
+      })),
+    };
+  });
+}
+
 export function setBookmarked(queryClient: QueryClient, conversationId: string, messageId: string, bookmarked: boolean) {
   queryClient.setQueryData<InfiniteData<MessagePage>>(["messages", conversationId], (current) => {
     if (!current) return current;
@@ -134,7 +149,7 @@ export function tombstoneMessage(queryClient: QueryClient, conversationId: strin
       pages: current.pages.map((page) => ({
         ...page,
         messages: page.messages.map((item) =>
-          item.id === messageId ? { ...item, deleted: true, content: null } : item,
+          item.id === messageId ? { ...item, deleted: true, content: null, pinned: false } : item,
         ),
       })),
     };

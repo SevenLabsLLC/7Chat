@@ -113,11 +113,17 @@ export function alertExcerpt(content: string): string {
   return flat.length > 140 ? `${flat.slice(0, 137)}…` : flat;
 }
 
-export function mentionAlertPath(notification: Pick<MentionAlertSource, "communityId" | "channelId" | "conversationId">): string | null {
+export function mentionAlertPath(
+  notification: Pick<MentionAlertSource, "communityId" | "channelId" | "conversationId" | "messageId">,
+): string | null {
   if (notification.communityId && notification.channelId) {
-    return `/c/${notification.communityId}/channels/${notification.channelId}`;
+    const path = `/c/${notification.communityId}/channels/${notification.channelId}`;
+    return notification.messageId ? `${path}?message=${encodeURIComponent(notification.messageId)}` : path;
   }
-  if (notification.conversationId) return `/dm/${notification.conversationId}`;
+  if (notification.conversationId) {
+    const path = `/dm/${notification.conversationId}`;
+    return notification.messageId ? `${path}?message=${encodeURIComponent(notification.messageId)}` : path;
+  }
   return null;
 }
 
@@ -146,7 +152,7 @@ export function buildDirectMessageAlert(message: MessageView, selfId: string, fa
     tag: `dm:${message.conversationId}`,
     title,
     body,
-    path: `/dm/${message.conversationId}`,
+    path: `/dm/${message.conversationId}?message=${encodeURIComponent(message.id)}`,
   };
 }
 

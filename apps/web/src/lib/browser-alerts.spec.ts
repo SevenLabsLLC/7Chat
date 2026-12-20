@@ -60,6 +60,7 @@ function message(overrides: Partial<MessageView> & Pick<MessageView, "id">): Mes
     poll: null,
     thread: null,
     bookmarked: false,
+    pinned: false,
     createdAt: "2026-01-01T00:00:00.000Z",
     editedAt: null,
     webhook: null,
@@ -89,6 +90,7 @@ function detail(kind: ConversationDetail["kind"], muted: boolean): ConversationD
     communityId: null,
     channelId: null,
     canSend: true,
+    canPin: true,
     muted,
     members: [],
     unreadCount: 0,
@@ -169,17 +171,19 @@ describe("browser alert content", () => {
       messageId: "message-1",
       title: "Pal mentioned you",
       body: "hello @owner",
-      path: "/c/community-1/channels/general",
+      path: "/c/community-1/channels/general?message=message-1",
       tag: "mention:channel-1",
     });
-    expect(buildMentionAlert(mention({ communityId: null, channelId: null, conversationId: "dm-1" }))?.path).toBe("/dm/dm-1");
+    expect(buildMentionAlert(mention({ communityId: null, channelId: null, conversationId: "dm-1" }))?.path).toBe(
+      "/dm/dm-1?message=message-1",
+    );
     expect(buildMentionAlert(mention({ kind: "reply" }))).toBeNull();
     expect(buildMentionAlert(mention({ kind: "friend_request", conversationId: null, communityId: null, channelId: null }))).toBeNull();
   });
 
   it("builds a direct-message alert and skips muted, group, own, and deleted messages", () => {
     const alert = buildDirectMessageAlert(message({ id: "m1", content: "ping" }), "me", { kind: "dm", muted: false });
-    expect(alert).toMatchObject({ messageId: "m1", title: "Pal", body: "ping", path: "/dm/dm-1", tag: "dm:dm-1" });
+    expect(alert).toMatchObject({ messageId: "m1", title: "Pal", body: "ping", path: "/dm/dm-1?message=m1", tag: "dm:dm-1" });
     expect(buildDirectMessageAlert(message({ id: "m1" }), "me", { kind: "dm", muted: true })).toBeNull();
     expect(buildDirectMessageAlert(message({ id: "m1" }), "me", { kind: "group", muted: false })).toBeNull();
     expect(buildDirectMessageAlert(message({ id: "m1" }), "me", { kind: "channel", muted: false })).toBeNull();
@@ -345,7 +349,7 @@ describe("browser alert delivery", () => {
       },
     ]);
     click?.();
-    expect(open).toHaveBeenCalledWith("/c/community-1/channels/general");
+    expect(open).toHaveBeenCalledWith("/c/community-1/channels/general?message=message-1");
     expect(closed).toHaveBeenCalledOnce();
   });
 });

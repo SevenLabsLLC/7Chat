@@ -47,11 +47,16 @@ Compiling is not Production ready. This branch was not deployed.
 | Attachments | Tested | Type and size checks. `scanStatus` is `not_scanned` |
 | Reactions, threads, polls, bookmarks | Tested | Milestone 3 |
 | Forum posts | Tested | Separate from text channels |
+| Forum composer emoji, mentions, preview | Implemented | Same controls as the channel composer. Posts still have no attachments |
 | Postgres message search | Tested | Isolation tests exist. Meilisearch is not running |
 | Markdown render with HTML escape | Tested | `@7chat/ui` |
-| Typing indicators | Implemented | Socket.IO. Not a dedicated Phase 1 test |
+| Typing indicators | Implemented | Socket.IO, including forum conversations. Not a dedicated Phase 1 test |
 | Unread / read state | Tested | Channel and conversation counts |
+| Mark unread | Tested | `phase3.integration.spec.ts` |
+| Pinned messages | Tested | Channel pins need `ManageCommunity`. Direct and group members can pin |
+| Jump to a message | Tested | `around` window. Search and alerts open that message |
 | Message search UI | Implemented | Web shell. Browser E2E is skipped |
+| Other person's profile page | Implemented | `/u/:username` reads `GET /api/v1/users/:username` |
 
 ## Presence and realtime
 

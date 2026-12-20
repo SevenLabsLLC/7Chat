@@ -48,6 +48,11 @@ export function MemberList({ communityId }: { communityId: string }) {
           const status = live[member.user.id] ?? member.user.status;
           const items: ContextMenuItem[] = [
             {
+              id: "profile",
+              label: "View profile",
+              onSelect: () => navigate(`/u/${member.user.username}`),
+            },
+            {
               id: "message",
               label: `Message @${member.user.username}`,
               disabled: member.user.id === me?.id || member.user.bot,
@@ -76,11 +81,16 @@ export function MemberList({ communityId }: { communityId: string }) {
               <div className="flex items-center gap-2">
                 <Avatar profile={member.user} />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium" style={{ color: member.user.accentColor }}>
+                  <button
+                    type="button"
+                    className="truncate text-left text-sm font-medium"
+                    style={{ color: member.user.accentColor }}
+                    onClick={() => navigate(`/u/${member.user.username}`)}
+                  >
                     {member.user.displayName}
                     {member.owner ? <span className="ml-1 text-[10px] uppercase text-muted">Owner</span> : null}
                     {member.user.bot ? <span className="ml-1 text-[10px] uppercase text-muted">Bot</span> : null}
-                  </p>
+                  </button>
                   <p className="flex items-center gap-1 truncate text-xs text-muted">
                     <StatusDot status={status} />
                     {member.user.customStatus || statusLabel(status)}

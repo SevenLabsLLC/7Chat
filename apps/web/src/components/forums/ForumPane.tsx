@@ -1,42 +1,85 @@
 import type { ForumPostView } from "@7chat/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ForumComposer } from "@/components/forums/ForumComposer";
 import { MarkdownBody } from "@/components/messages/MarkdownBody";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/errors";
+import { readForumDraft, writeForumDraft } from "@/lib/forum-drafts";
+import { useRealtime } from "@/lib/realtime";
+import { useTyping } from "@/stores/presence";
+import { useSession } from "@/stores/session";
 
-export function ForumPane({ channelId, title, subtitle }: { channelId: string; title: string; subtitle?: string }) {
+export function ForumPane({
+  channelId,
+  conversationId,
+  title,
+  subtitle,
+}: {
+  channelId: string;
+  conversationId: string;
+  title: string;
+  subtitle?: string;
+}) {
   const [postId, setPostId] = useState<string | null>(null);
+  const { socket } = useRealtime();
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!socket) return;
+    socket.emit("conversation:join", { conversationId });
+    return () => {
+      socket.emit("conversation:leave", { conversationId });
+    };
+  }, [conversationId, socket]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   if (postId) {
-    return <ForumPost channelId={channelId} postId={postId} onBack={() => setPostId(null)} />;
+    return <ForumPost channelId={channelId} conversationId={conversationId} postId={postId} onBack={() => setPostId(null)} />;
   }
-  return <ForumList channelId={channelId} title={title} subtitle={subtitle} onOpen={setPostId} />;
+  return <ForumList channelId={channelId} conversationId={conversationId} title={title} subtitle={subtitle} onOpen={setPostId} />;
 }
 
 function ForumList({
   channelId,
+  conversationId,
   title,
   subtitle,
   onOpen,
 }: {
   channelId: string;
+  conversationId: string;
   title: string;
   subtitle?: string;
   onOpen: (postId: string) => void;
 }) {
   const queryClient = useQueryClient();
+  const me = useSession((state) => state.user);
+  const notices = useTyping((state) => state.notices);
   const posts = useQuery({ queryKey: ["forum", channelId], queryFn: () => api.forumPosts(channelId) });
-  const [titleDraft, setTitleDraft] = useState("");
-  const [body, setBody] = useState("");
+  const draftKey = `forum:${channelId}`;
+  const initial = readForumDraft(draftKey);
+  const [titleDraft, setTitleDraft] = useState(initial.title);
+  const [body, setBody] = useState(initial.body);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
+  const typing = notices.filter(
+    (notice) => notice.conversationId === conversationId && notice.until > Date.now() && notice.userId !== me?.id,
+  );
 
-  async function create(event: FormEvent) {
-    event.preventDefault();
-    if (lock.current) return;
+  useEffect(() => {
+    writeForumDraft(draftKey, { title: titleDraft, body });
+  }, [body, draftKey, titleDraft]);
+
+  async function create() {
+    if (lock.current || titleDraft.trim().length === 0 || body.trim().length === 0) return;
     lock.current = true;
     setPending(true);
     setError(null);
@@ -44,6 +87,7 @@ function ForumList({
       const post = await api.createForumPost(channelId, { title: titleDraft, content: body });
       setTitleDraft("");
       setBody("");
+      writeForumDraft(draftKey, { title: "", body: "" });
       await queryClient.invalidateQueries({ queryKey: ["forum", channelId] });
       onOpen(post.id);
     } catch (caught) {
@@ -82,44 +126,76 @@ function ForumList({
           ))}
         </ul>
       </div>
-      <form onSubmit={(event) => void create(event)} className="composer-dock border-t px-4 pt-3">
-        <Input value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)} placeholder="Post title" aria-label="Post title" maxLength={120} required />
-        <textarea
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-          rows={3}
-          maxLength={4000}
+      <div className="composer-dock border-t px-4 pt-3">
+        {typing.length > 0 ? (
+          <p className="mb-2 text-xs text-muted">{typing.map((notice) => notice.displayName).join(", ")} is typing…</p>
+        ) : null}
+        <Input
+          value={titleDraft}
+          onChange={(event) => setTitleDraft(event.target.value)}
+          placeholder="Post title"
+          aria-label="Post title"
+          maxLength={120}
           required
-          placeholder="Write the post"
-          aria-label="Post body"
-          className="mt-2 w-full resize-none rounded-md border bg-surface px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
+        <div className="mt-2">
+          <ForumComposer
+            conversationId={conversationId}
+            value={body}
+            onChange={setBody}
+            onSubmit={() => void create()}
+            pending={pending}
+            disabled={titleDraft.trim().length === 0}
+            submitLabel="Post"
+            pendingLabel="Posting…"
+            placeholder="Write the post"
+            ariaLabel="Post body"
+            required
+          />
+        </div>
         {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
-        <Button className="mt-2" type="submit" disabled={pending || titleDraft.trim().length === 0 || body.trim().length === 0}>
-          {pending ? "Posting…" : "Post"}
-        </Button>
-      </form>
+      </div>
     </section>
   );
 }
 
-function ForumPost({ channelId, postId, onBack }: { channelId: string; postId: string; onBack: () => void }) {
+function ForumPost({
+  channelId,
+  conversationId,
+  postId,
+  onBack,
+}: {
+  channelId: string;
+  conversationId: string;
+  postId: string;
+  onBack: () => void;
+}) {
   const queryClient = useQueryClient();
+  const me = useSession((state) => state.user);
+  const notices = useTyping((state) => state.notices);
   const post = useQuery({ queryKey: ["forum-post", channelId, postId], queryFn: () => api.forumPost(channelId, postId) });
-  const [reply, setReply] = useState("");
+  const draftKey = `forum-reply:${postId}`;
+  const [reply, setReply] = useState(() => readForumDraft(draftKey).body);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
+  const typing = notices.filter(
+    (notice) => notice.conversationId === conversationId && notice.until > Date.now() && notice.userId !== me?.id,
+  );
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (lock.current) return;
+  useEffect(() => {
+    writeForumDraft(draftKey, { title: "", body: reply });
+  }, [draftKey, reply]);
+
+  async function submit() {
+    if (lock.current || reply.trim().length === 0) return;
     lock.current = true;
     setPending(true);
     setError(null);
     try {
       await api.replyForumPost(channelId, postId, { content: reply });
       setReply("");
+      writeForumDraft(draftKey, { title: "", body: "" });
       await queryClient.invalidateQueries({ queryKey: ["forum-post", channelId, postId] });
       await queryClient.invalidateQueries({ queryKey: ["forum", channelId] });
     } catch (caught) {
@@ -171,21 +247,23 @@ function ForumPost({ channelId, postId, onBack }: { channelId: string; postId: s
           </article>
         ) : null}
       </div>
-      <form onSubmit={(event) => void submit(event)} className="composer-dock border-t px-4 pt-3">
-        <textarea
+      <div className="composer-dock border-t px-4 pt-3">
+        {typing.length > 0 ? (
+          <p className="mb-2 text-xs text-muted">{typing.map((notice) => notice.displayName).join(", ")} is typing…</p>
+        ) : null}
+        <ForumComposer
+          conversationId={conversationId}
           value={reply}
-          onChange={(event) => setReply(event.target.value)}
-          rows={2}
-          maxLength={4000}
+          onChange={setReply}
+          onSubmit={() => void submit()}
+          pending={pending}
+          submitLabel="Reply"
+          pendingLabel="Replying…"
           placeholder="Write a reply"
-          aria-label="Forum reply"
-          className="w-full resize-none rounded-md border bg-surface px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          ariaLabel="Forum reply"
         />
         {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
-        <Button className="mt-2" type="submit" disabled={pending || reply.trim().length === 0}>
-          {pending ? "Replying…" : "Reply"}
-        </Button>
-      </form>
+      </div>
     </section>
   );
 }

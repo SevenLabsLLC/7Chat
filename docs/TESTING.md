@@ -34,26 +34,29 @@ API integration files:
 - `apps/api/test/milestone2.integration.spec.ts` through `milestone7.integration.spec.ts`
 - `apps/api/test/profile-media.integration.spec.ts`
 - `apps/api/test/phase1.integration.spec.ts`
+- `apps/api/test/phase3.integration.spec.ts`
 
 Those files boot the Nest app, apply `prisma migrate deploy`, and talk to the real database.
 
 ## Results recorded on this branch
 
-Phase 1 baseline and results stay in the Phase 1 notes. This Phase 2 branch started from `origin/main` at `0eb19c5`.
+Phase 1 baseline and results stay in the Phase 1 notes. Phase 2 results stay with that merge.
+
+This Phase 3 branch started from `origin/main` at `9ce6fbc`.
 
 On this branch:
 
 - `pnpm typecheck`: passed. Exit 0
-- `pnpm test`: passed. Exit 0. **186 passed, 0 failed**
-- `@7chat/api`: 87 passed, 27 files
-- `@7chat/web`: 60 passed, 17 files
+- `pnpm test`: passed. Exit 0. **193 passed, 0 failed**
+- `@7chat/api`: 89 passed, 28 files
+- `@7chat/web`: 65 passed, 20 files
 - Lint: not present
 
-The seven new web tests cover rail folder layout, shell shortcuts, and quiet-hour time fields.
+The new API tests cover channel pin permission, pin listing isolation, jump-around, and mark unread. The new web tests cover jump windows, message links, and forum drafts.
 
 ## Not run
 
-- Playwright in `tests/e2e`. The spec is skipped. Browsers were not installed. CI does not run it
+- Playwright in `tests/e2e`. The spec is skipped. CI does not run it. A local Chrome pass opened pins, jump, mark unread, the forum composer, and `/u/:username`
 - Android `./gradlew :client:test :app:testDebugUnitTest`. No emulator image is installed
 - A LiveKit room connection
 - Docker Compose up

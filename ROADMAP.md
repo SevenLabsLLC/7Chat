@@ -1,6 +1,6 @@
 # Roadmap
 
-Status below describes the code in this repository. Milestone 1 and Milestone 2 record what those releases shipped. Milestone 7 hardening, later web-shell work, profile images, appearance, the composer, the quick switcher, browser alerts, the Android text app, and optional Seven Labs ID sign-in are also in the tree. A checked item is in the tree. Unchecked items are not built. Phase 1 of the later overhaul is the audit and the authorization fixes in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).
+Status below describes the code in this repository. Milestone 1 and Milestone 2 record what those releases shipped. Milestone 7 hardening, later web-shell work, profile images, appearance, the composer, the quick switcher, browser alerts, the Android text app, and optional Seven Labs ID sign-in are also in the tree. A checked item is in the tree. Unchecked items are not built. Phase 1 of the later overhaul is the audit and the authorization fixes in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md). Phase 3 adds pinned messages, jump-to-message, and mark unread.
 
 ## Milestone 1 — Foundation
 
@@ -220,6 +220,17 @@ Status: the web client changes below are in the tree. A checked item is what the
 - [x] Ctrl+K still opens the jump list. `/` opens search when the caret is not in a field. Alt+, opens user settings. Ctrl+/ lists those shortcuts
 - [x] `/settings` groups account, appearance, notifications, accessibility, and voice. Quiet hours use the existing preference routes and stay unapplied. Browser notification permission is still requested only on the notifications page. Voice controls stay on the call bar
 - [x] Loading text uses `role="status"`. Failed loads that lacked a retry now offer one. A browser reduced-motion preference joins the existing `prefers-reduced-motion` rule. Theme contrast tokens are unchanged
+
+## Phase 3 — Messaging and social gaps
+
+Status: the items below are in the tree. A checked item is what a request actually does. This is not a deploy. GIF search is not added. Web push, quiet hours, malware scanning, and end-to-end encryption are not claimed.
+
+- [x] Pinned messages. A channel pin requires `ManageCommunity`. A direct message or group member can pin. The list is `GET /api/v1/conversations/:id/pins`. The caller must be able to read the conversation. A private channel stays closed
+- [x] Jump to a message. `around` loads a window. Search, bookmarks, notifications, reply previews, and browser alerts open that message
+- [x] Mark unread. The read cursor moves to just before the chosen message. The conversation view holds that unread state until Mark read or a new send
+- [x] Message context actions for copy, pin, mark unread, and jump to the replied message, beside the actions that already existed
+- [x] Forum composer parity for emoji, mention autocomplete, markdown preview, drafts, and typing. Forum posts are still not channel messages and do not take attachments
+- [x] Public profile page for fields the schema already stores: display name, bio, pronouns, custom status, accent, avatar, and banner
 
 ## Later, not in this milestone
 

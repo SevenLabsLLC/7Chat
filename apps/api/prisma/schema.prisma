@@ -96,6 +96,7 @@ model User {
   reactions               Reaction[]
   pollVotes               PollVote[]
   bookmarks               Bookmark[]
+  pins                    MessagePin[]
   notifications           Notification[]             @relation("NotificationRecipient")
   actedNotifications      Notification[]             @relation("NotificationActor")
   notificationPreference  NotificationPreference?
@@ -360,6 +361,7 @@ model Conversation {
   readStates      ReadState[]
   attachments     Attachment[]
   mutes           ConversationMute[]
+  pins            MessagePin[]
   interactions    CommandInteraction[]
 
   @@index([kind])
@@ -402,6 +404,7 @@ model Message {
   reactions      Reaction[]
   poll           Poll?
   bookmarks      Bookmark[]
+  pin            MessagePin?
   startedThread  Conversation? @relation("ThreadStarter")
   notifications  Notification[]
 
@@ -541,6 +544,19 @@ model ConversationMute {
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@id([userId, conversationId])
+}
+
+/// A pinned message in one conversation. The pin is removed when the message is deleted.
+model MessagePin {
+  messageId      String       @id
+  conversationId String
+  pinnedById     String
+  pinnedAt       DateTime     @default(now())
+  message        Message      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  pinnedBy       User         @relation(fields: [pinnedById], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, pinnedAt])
 }
 
 /// In-app notification. Unread rows with the same groupKey are updated instead of duplicated.

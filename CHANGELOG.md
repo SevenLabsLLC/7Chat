@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Phase 3 messaging and social gaps
+
+- Channel managers with `ManageCommunity` can pin and unpin messages. Either person in a direct message, and any member of a group, can pin. A conversation keeps at most 50 pins. Deleting a message removes its pin. Listing pins requires read access.
+- `GET /api/v1/conversations/:id/messages?around=` returns a window around one message. Search, saved messages, notifications, and browser alerts open that message. Reply previews jump to the original.
+- `POST /api/v1/conversations/:id/unread` marks a conversation unread from a message or from the latest message. The open conversation does not immediately mark itself read again.
+- Message menus add copy, pin, mark unread, and jump to the replied message. The menu opens above the message list so a mouse can choose those actions. After a jump, the list can scroll away from the highlighted message. The forum composer has emoji, mention autocomplete, markdown preview, drafts, and typing on the forum conversation.
+- `/u/:username` shows another person's public profile fields. This is not a deploy. Messages are not end-to-end encrypted. Files are not malware-scanned. GIF search, web push, and quiet-hour enforcement are not added.
+
 ## Unreleased — Phase 2 interface modernization
 
 - The community rail can group communities into folders saved in this browser. Drag-and-drop and a context menu change that order. Discovery and membership are unchanged.

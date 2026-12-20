@@ -31,7 +31,7 @@ export class MessagePresenter {
   async present(userId: string, rows: MessageRow[]): Promise<MessageView[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((row) => row.id);
-    const [profiles, attachments, reactions, polls, bookmarks, threads] = await Promise.all([
+    const [profiles, attachments, reactions, polls, bookmarks, threads, pins] = await Promise.all([
       this.users.profilesFor(rows.map((row) => row.author), userId),
       this.prisma.attachment.findMany({ where: { messageId: { in: ids } }, orderBy: { createdAt: "asc" } }),
       this.prisma.reaction.findMany({ where: { messageId: { in: ids } }, orderBy: { createdAt: "asc" } }),
@@ -41,8 +41,10 @@ export class MessagePresenter {
       }),
       this.prisma.bookmark.findMany({ where: { userId, messageId: { in: ids } }, select: { messageId: true } }),
       this.threadSummaries(userId, ids),
+      this.prisma.messagePin.findMany({ where: { messageId: { in: ids } }, select: { messageId: true } }),
     ]);
     const bookmarked = new Set(bookmarks.map((row) => row.messageId));
+    const pinned = new Set(pins.map((row) => row.messageId));
     const attachmentsByMessage = groupBy(attachments, (row) => row.messageId ?? "");
     const reactionsByMessage = groupBy(reactions, (row) => row.messageId);
     const pollsByMessage = new Map(polls.map((poll) => [poll.messageId, poll]));
@@ -74,6 +76,7 @@ export class MessagePresenter {
           poll: deleted || !poll ? null : toPoll(poll, userId),
           thread: threads.get(row.id) ?? null,
           bookmarked: bookmarked.has(row.id),
+          pinned: pinned.has(row.id),
           createdAt: row.createdAt.toISOString(),
           editedAt: row.editedAt?.toISOString() ?? null,
           webhook,

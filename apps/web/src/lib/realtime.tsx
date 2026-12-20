@@ -14,7 +14,7 @@ import {
   type BrowserAlert,
 } from "@/lib/browser-alerts";
 import { api } from "@/lib/api";
-import { appendMessage, patchMessage, patchPoll, patchReactions, patchThread, tombstoneMessage } from "@/lib/messages";
+import { appendMessage, patchMessage, patchPoll, patchReactions, patchThread, setPinned, tombstoneMessage } from "@/lib/messages";
 import { settleFromCache, usePending } from "@/lib/pending";
 import { useSession } from "@/stores/session";
 import { useLivePresence, useTyping } from "@/stores/presence";
@@ -125,7 +125,16 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       afterCatchup(() => patchMessage(queryClient, payload.message));
     });
     next.on("message:delete", (payload: { conversationId: string; messageId: string }) => {
-      afterCatchup(() => tombstoneMessage(queryClient, payload.conversationId, payload.messageId));
+      afterCatchup(() => {
+        tombstoneMessage(queryClient, payload.conversationId, payload.messageId);
+        void queryClient.invalidateQueries({ queryKey: ["pins", payload.conversationId] });
+      });
+    });
+    next.on("pin:update", (payload: { conversationId: string; messageId: string; pinned: boolean }) => {
+      afterCatchup(() => {
+        setPinned(queryClient, payload.conversationId, payload.messageId, payload.pinned);
+        void queryClient.invalidateQueries({ queryKey: ["pins", payload.conversationId] });
+      });
     });
     next.on("reaction:update", (payload: ReactionUpdateEvent) => {
       afterCatchup(() => patchReactions(queryClient, payload.conversationId, payload.messageId, payload.reactions));

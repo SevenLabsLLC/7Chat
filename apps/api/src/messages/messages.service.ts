@@ -10,7 +10,7 @@ import {
 import type { ApiEnv } from "@7chat/config";
 import { Permission, hasPermission, resolveChannelPermissions, type RoleGrant } from "@7chat/permissions";
 import type { ConversationDetail, ConversationSummary, MessagePage, MessageView, PublicProfile } from "@7chat/types";
-import type { CreateConversationInput, CreateMessageInput } from "@7chat/validation";
+import type { CreateConversationInput, CreateMessageInput, MessageQuery } from "@7chat/validation";
 import { AccessService, type ConversationAccess } from "../access/access.service";
 import { API_ENV } from "../env";
 import { ModerationService } from "../moderation/moderation.service";
@@ -189,6 +189,7 @@ export class MessagesService {
       communityId: access.communityId,
       channelId: access.channelId,
       canSend: access.channelType === "forum" ? false : hasPermission(access.permissions, Permission.SendMessages),
+      canPin: this.canPin(access),
       muted: mute != null,
       members: conversation.members.flatMap((member) => {
         const profile = profiles.get(member.userId);
@@ -198,12 +199,14 @@ export class MessagesService {
     };
   }
 
-  async list(userId: string, conversationId: string, cursor: string | undefined, limit: number): Promise<MessagePage> {
+  async list(userId: string, conversationId: string, query: MessageQuery): Promise<MessagePage> {
     await this.access.assertConversation(userId, conversationId, "read");
+    if (query.around) return this.listAround(userId, conversationId, query.around, query.limit);
+    if (query.newer) return this.listNewer(userId, conversationId, query.newer, query.limit);
     let cursorMessage: { id: string; createdAt: Date } | null = null;
-    if (cursor) {
+    if (query.cursor) {
       cursorMessage = await this.prisma.message.findFirst({
-        where: { id: cursor, conversationId },
+        where: { id: query.cursor, conversationId },
         select: { id: true, createdAt: true },
       });
       if (!cursorMessage) throw new BadRequestException("Unknown cursor");
@@ -221,14 +224,87 @@ export class MessagesService {
           : {}),
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: query.limit + 1,
+      include: messageInclude,
+    });
+    const hasMore = rows.length > query.limit;
+    const page = (hasMore ? rows.slice(0, query.limit) : rows).slice().reverse();
+    return {
+      messages: await this.presenter.present(userId, page),
+      nextCursor: hasMore ? (page[0]?.id ?? null) : null,
+      newerCursor: null,
+    };
+  }
+
+  private async listAround(userId: string, conversationId: string, messageId: string, limit: number): Promise<MessagePage> {
+    const target = await this.prisma.message.findFirst({
+      where: { id: messageId, conversationId },
+      include: messageInclude,
+    });
+    if (!target) throw new NotFoundException("Message not found");
+    const olderTake = Math.max(1, Math.floor(limit / 2));
+    const newerTake = Math.max(0, limit - 1 - olderTake);
+    const [older, newer] = await Promise.all([
+      this.prisma.message.findMany({
+        where: { conversationId, ...this.before(target) },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: olderTake + 1,
+        include: messageInclude,
+      }),
+      newerTake > 0
+        ? this.prisma.message.findMany({
+            where: { conversationId, ...this.after(target) },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            take: newerTake + 1,
+            include: messageInclude,
+          })
+        : Promise.resolve([]),
+    ]);
+    const olderPage = older.slice(0, olderTake).reverse();
+    const newerPage = newer.slice(0, newerTake);
+    const page = [...olderPage, target, ...newerPage];
+    return {
+      messages: await this.presenter.present(userId, page),
+      nextCursor: older.length > olderTake ? (page[0]?.id ?? null) : null,
+      newerCursor: newer.length > newerTake ? (page[page.length - 1]?.id ?? null) : null,
+    };
+  }
+
+  private async listNewer(userId: string, conversationId: string, messageId: string, limit: number): Promise<MessagePage> {
+    const cursorMessage = await this.prisma.message.findFirst({
+      where: { id: messageId, conversationId },
+      select: { id: true, createdAt: true },
+    });
+    if (!cursorMessage) throw new BadRequestException("Unknown cursor");
+    const rows = await this.prisma.message.findMany({
+      where: { conversationId, ...this.after(cursorMessage) },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: limit + 1,
       include: messageInclude,
     });
     const hasMore = rows.length > limit;
-    const page = (hasMore ? rows.slice(0, limit) : rows).slice().reverse();
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const oldest = page[0] ?? cursorMessage;
+    const older = await this.prisma.message.findFirst({
+      where: { conversationId, ...this.before(oldest) },
+      select: { id: true },
+    });
     return {
       messages: await this.presenter.present(userId, page),
-      nextCursor: hasMore ? (page[0]?.id ?? null) : null,
+      nextCursor: older ? oldest.id : null,
+      newerCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
+    };
+  }
+
+  private before(message: { id: string; createdAt: Date }) {
+    return {
+      OR: [{ createdAt: { lt: message.createdAt } }, { createdAt: message.createdAt, id: { lt: message.id } }],
+    };
+  }
+
+  private after(message: { id: string; createdAt: Date }) {
+    return {
+      OR: [{ createdAt: { gt: message.createdAt } }, { createdAt: message.createdAt, id: { gt: message.id } }],
     };
   }
 
@@ -378,7 +454,10 @@ export class MessagesService {
     if (existing.authorId !== userId && !canModerate) {
       throw new ForbiddenException("You cannot delete this message");
     }
-    await this.prisma.message.update({ where: { id: messageId }, data: { deletedAt: new Date() } });
+    await this.prisma.$transaction([
+      this.prisma.messagePin.deleteMany({ where: { messageId } }),
+      this.prisma.message.update({ where: { id: messageId }, data: { deletedAt: new Date() } }),
+    ]);
     this.realtime.messageDeleted(conversationId, messageId, await this.realtimeAudience(access));
     return { ok: true as const };
   }
@@ -406,6 +485,79 @@ export class MessagesService {
       update: { lastReadAt, lastReadMessageId },
     });
     return { ok: true as const };
+  }
+
+  /**
+   * Moves the read cursor to just before `messageId`, or just before the latest
+   * message when the id is omitted. Unread counts then include that message when
+   * it is from someone else.
+   */
+  async markUnread(userId: string, conversationId: string, messageId?: string) {
+    await this.access.assertConversation(userId, conversationId, "read");
+    const target = messageId
+      ? await this.requireMessage(conversationId, messageId)
+      : await this.prisma.message.findFirst({
+          where: { conversationId },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        });
+    if (!target) return { ok: true as const };
+    const previous = await this.prisma.message.findFirst({
+      where: { conversationId, ...this.before(target) },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { id: true, createdAt: true },
+    });
+    const lastReadAt = previous?.createdAt ?? new Date(target.createdAt.getTime() - 1);
+    const lastReadMessageId = previous?.id ?? null;
+    await this.prisma.readState.upsert({
+      where: { userId_conversationId: { userId, conversationId } },
+      create: { userId, conversationId, lastReadAt, lastReadMessageId },
+      update: { lastReadAt, lastReadMessageId },
+    });
+    return { ok: true as const };
+  }
+
+  async listPins(userId: string, conversationId: string): Promise<{ messages: MessageView[] }> {
+    await this.access.assertConversation(userId, conversationId, "read");
+    const pins = await this.prisma.messagePin.findMany({
+      where: { conversationId, message: { deletedAt: null } },
+      orderBy: { pinnedAt: "desc" },
+      include: { message: { include: messageInclude } },
+    });
+    return { messages: await this.presenter.present(userId, pins.map((pin) => pin.message)) };
+  }
+
+  async pin(userId: string, conversationId: string, messageId: string): Promise<MessageView> {
+    const access = await this.access.assertConversation(userId, conversationId, "read");
+    if (!this.canPin(access)) throw new ForbiddenException("You cannot pin messages here");
+    const existing = await this.requireMessage(conversationId, messageId);
+    if (existing.deletedAt) throw new BadRequestException("That message was deleted");
+    const already = await this.prisma.messagePin.findUnique({ where: { messageId } });
+    if (!already) {
+      const count = await this.prisma.messagePin.count({ where: { conversationId } });
+      if (count >= 50) throw new BadRequestException("This conversation already has 50 pinned messages");
+      await this.prisma.messagePin.create({
+        data: { messageId, conversationId, pinnedById: userId },
+      });
+    }
+    const view = await this.presentById(userId, conversationId, messageId);
+    this.realtime.pinUpdated(
+      { conversationId, messageId, pinned: true },
+      await this.realtimeAudience(access),
+    );
+    return view;
+  }
+
+  async unpin(userId: string, conversationId: string, messageId: string): Promise<MessageView> {
+    const access = await this.access.assertConversation(userId, conversationId, "read");
+    if (!this.canPin(access)) throw new ForbiddenException("You cannot pin messages here");
+    await this.requireMessage(conversationId, messageId);
+    await this.prisma.messagePin.deleteMany({ where: { messageId, conversationId } });
+    const view = await this.presentById(userId, conversationId, messageId);
+    this.realtime.pinUpdated(
+      { conversationId, messageId, pinned: false },
+      await this.realtimeAudience(access),
+    );
+    return view;
   }
 
   async setMuted(userId: string, conversationId: string, muted: boolean) {
@@ -548,6 +700,12 @@ export class MessagesService {
       });
       return hasPermission(permissions, Permission.ViewChannel) ? [member.user] : [];
     });
+  }
+
+  private canPin(access: ConversationAccess): boolean {
+    if (access.channelType === "forum") return false;
+    if (!access.communityId) return true;
+    return hasPermission(access.permissions, Permission.ManageCommunity);
   }
 
   private async requireMessage(conversationId: string, messageId: string) {

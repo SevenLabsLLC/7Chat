@@ -80,6 +80,10 @@ export class RealtimeGateway implements OnModuleDestroy {
     this.emitMessage("message:delete", { conversationId, messageId }, conversationId, audience);
   }
 
+  pinUpdated(event: { conversationId: string; messageId: string; pinned: boolean }, audience: Audience): void {
+    this.emitMessage("pin:update", event, event.conversationId, audience);
+  }
+
   reactionUpdated(event: ReactionUpdateEvent, audience: Audience): void {
     this.emitMessage("reaction:update", event, event.conversationId, audience);
   }

@@ -54,6 +54,24 @@ Left for later:
 - Payments
 - Broader parity features that are not this interface pass
 
+## Phase 3 — Messaging and social gaps
+
+Status: this branch. Existing message, friend, search, and notification routes stay. No new vendor.
+
+- Pinned messages, with server permission checks
+- Jump to a message from search, bookmarks, notifications, replies, and alerts
+- Mark unread
+- Extra message context actions
+- Forum composer emoji, mentions, preview, drafts, and typing
+- Public profile page for stored profile fields
+
+Left for later:
+
+- GIF search without a first-party catalog
+- Web push, notification email, quiet-hour enforcement
+- Malware scanning
+- End-to-end encryption
+
 ## Later product gaps already named in the tree
 
 These stay unimplemented until a later phase picks them up:
