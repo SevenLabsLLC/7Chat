@@ -73,6 +73,19 @@
   }
 }
 
+html.reduce-motion,
+html.reduce-motion * {
+  scroll-behavior: auto;
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 .message-body a {
   color: hsl(var(--accent));
   text-decoration: underline;
@@ -151,6 +164,15 @@
     cursor: col-resize;
     touch-action: none;
   }
+
+  .shell-grid.sidebar-collapsed {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+    grid-template-areas: "sidebar main";
+  }
+
+  .shell-grid.sidebar-collapsed .shell-handle {
+    display: none;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -164,6 +186,11 @@
     grid-area: rail;
     min-height: 0;
     min-width: 0;
+  }
+
+  .shell-grid.sidebar-collapsed {
+    grid-template-columns: 4.5rem 2.75rem minmax(0, 1fr);
+    grid-template-areas: "rail sidebar main";
   }
 }
 
@@ -186,6 +213,25 @@
     grid-area: memberhandle;
     cursor: col-resize;
     touch-action: none;
+  }
+
+  .shell-grid.has-members.members-collapsed {
+    grid-template-columns: 4.5rem var(--sidebar-width, 16rem) 0.5rem minmax(0, 1fr) 2.75rem;
+    grid-template-areas: "rail sidebar handle main members";
+  }
+
+  .shell-grid.has-members.sidebar-collapsed.members-collapsed {
+    grid-template-columns: 4.5rem 2.75rem minmax(0, 1fr) 2.75rem;
+    grid-template-areas: "rail sidebar main members";
+  }
+
+  .shell-grid.has-members.sidebar-collapsed:not(.members-collapsed) {
+    grid-template-columns: 4.5rem 2.75rem minmax(0, 1fr) 0.5rem var(--members-width, 16rem);
+    grid-template-areas: "rail sidebar main memberhandle members";
+  }
+
+  .shell-grid.has-members.members-collapsed .shell-member-handle {
+    display: none;
   }
 }
 

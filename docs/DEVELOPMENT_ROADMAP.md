@@ -6,14 +6,14 @@ Do not deploy from this plan without a separate approval. Do not rewrite working
 
 ## Phase 1 — Audit and stabilization
 
-Status: this branch.
+Status: merged on `main` in pull request 17.
 
 - Inspect the repository and record a real baseline
 - Write the audit documents from the code
 - Fix critical security issues, broken behavior, and foundational bugs
 - Keep existing data and routes
 
-Phase 1 on this branch:
+Phase 1:
 
 - Private-channel Socket.IO events no longer go to the whole community
 - Logout, password reset, and staff revoke disconnect live sockets
@@ -21,16 +21,38 @@ Phase 1 on this branch:
 - Verification and reset tokens are claimed once
 - Invite max uses are claimed with the membership write
 
-## Phase 2 — Intentionally not started
+## Phase 2 — Interface modernization
+
+Status: this branch. Client only, except that the settings page writes quiet hours through the existing preference routes.
+
+Already present, and left in place:
+
+- Community rail, channel sidebar, member list, friends, and direct messages
+- Public-community discovery at `/discover`
+- Resizable channel and people panes, and drawers below the desktop breakpoints
+- Themes, accent, skip link, dialog focus, and `prefers-reduced-motion`
+- Ctrl+K quick switcher
+- Profile, notifications, and community settings as separate pages
+
+Changed on this branch:
+
+- Browser-only community folders and rail order, with drag-and-drop and a context menu
+- Channel drag onto a category when the member has `ManageChannels`
+- Collapsible channel list and people list on the desktop layout
+- Persistent user controls at the bottom of the channel sidebar
+- Context menus and rail tooltips for actions that already existed
+- Shortcuts `/`, Alt+,, and Ctrl+/ beside the existing Ctrl+K
+- `/settings` for account, appearance, notifications, accessibility, and a voice note
+- Loading, empty, and error copy, plus a browser reduced-motion preference
 
 Left for later:
 
-- Large UI overhaul
-- Server folders
+- Account-synced folders
+- Channel position reorder on the server
 - Voice quality work and TURN
 - Desktop apps
 - Payments
-- Broader Discord-parity features that are not Phase 1 security or broken behavior
+- Broader parity features that are not this interface pass
 
 ## Later product gaps already named in the tree
 

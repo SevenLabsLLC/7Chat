@@ -29,7 +29,7 @@ export function DiscoverPanel() {
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
       <h1 className="text-2xl font-semibold">Discover</h1>
       <p className="mt-1 text-sm text-muted">Public communities. Private ones stay off this list.</p>
-      {discover.isLoading ? <p className="mt-6 text-sm text-muted">Loading communities…</p> : null}
+      {discover.isLoading ? <p role="status" className="mt-6 text-sm text-muted">Loading communities…</p> : null}
       {discover.isError ? (
         <p className="mt-6 text-sm text-danger">
           {errorText(discover.error, "Discovery could not be loaded.")}{" "}

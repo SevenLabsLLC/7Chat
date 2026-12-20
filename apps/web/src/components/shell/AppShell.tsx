@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Menu, Users, X } from "lucide-react";
+import { Menu, PanelLeft, PanelRight, Users, X } from "lucide-react";
 import { Mark } from "@/components/brand/Mark";
 import { QuickSwitcher } from "@/components/shell/QuickSwitcher";
+import { ShellShortcuts } from "@/components/shell/ShellShortcuts";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { useLayer } from "@/lib/layer";
@@ -31,6 +33,10 @@ export function AppShell({
   const setNavOpen = useSession((state) => state.setNavOpen);
   const membersOpen = useSession((state) => state.membersOpen);
   const setMembersOpen = useSession((state) => state.setMembersOpen);
+  const sidebarCollapsed = useSession((state) => state.sidebarCollapsed);
+  const setSidebarCollapsed = useSession((state) => state.setSidebarCollapsed);
+  const membersCollapsed = useSession((state) => state.membersCollapsed);
+  const setMembersCollapsed = useSession((state) => state.setMembersCollapsed);
   const user = useSession((state) => state.user);
   const { connected } = useRealtime();
   const [verifyNote, setVerifyNote] = useState<string | null>(null);
@@ -140,27 +146,82 @@ export function AppShell({
       ) : null}
 
       <div
-        className={members ? "shell-grid has-members" : "shell-grid"}
+        className={[
+          members ? "shell-grid has-members" : "shell-grid",
+          sidebarCollapsed ? "sidebar-collapsed" : "",
+          members && membersCollapsed ? "members-collapsed" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         style={{ ["--sidebar-width" as string]: `${sidebarWidth}px`, ["--members-width" as string]: `${membersWidth}px` }}
       >
         <div className="shell-rail min-h-0">{rail}</div>
-        <div className="shell-sidebar">{sidebar}</div>
+        <div className="shell-sidebar">
+          {sidebarCollapsed ? (
+            <div className="flex h-full items-start justify-center py-3">
+              <Tooltip label="Show channels">
+                <Button type="button" variant="ghost" size="icon" aria-label="Show channels" aria-expanded={false} onClick={() => setSidebarCollapsed(false)}>
+                  <PanelLeft className="h-4 w-4" />
+                </Button>
+              </Tooltip>
+            </div>
+          ) : (
+            sidebar
+          )}
+        </div>
         <PaneHandle className="shell-handle" label="Resize channel list" value={sidebarWidth} onChange={setSidebar} />
         <main id="main" tabIndex={-1} className="shell-main">
-          {members ? (
-            <div className="hidden justify-end border-b px-2 py-1 md:flex xl:hidden">
-              <Button type="button" variant="ghost" size="sm" aria-expanded={membersOpen} onClick={() => setMembersOpen(true)}>
-                <Users className="h-4 w-4" />
-                People
-              </Button>
-            </div>
-          ) : null}
+          <div className="hidden items-center justify-between gap-2 border-b px-2 py-1 md:flex">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={!sidebarCollapsed}
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            >
+              <PanelLeft className="h-4 w-4" />
+              {sidebarCollapsed ? "Show channels" : "Hide channels"}
+            </Button>
+            {members ? (
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="hidden xl:inline-flex"
+                  aria-expanded={!membersCollapsed}
+                  onClick={() => setMembersCollapsed(!membersCollapsed)}
+                >
+                  <PanelRight className="h-4 w-4" />
+                  {membersCollapsed ? "Show people" : "Hide people"}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" className="xl:hidden" aria-expanded={membersOpen} onClick={() => setMembersOpen(true)}>
+                  <Users className="h-4 w-4" />
+                  People
+                </Button>
+              </div>
+            ) : null}
+          </div>
           {children}
         </main>
         {members ? (
           <PaneHandle className="shell-member-handle" label="Resize people list" value={membersWidth} invert onChange={setMembers} />
         ) : null}
-        {members ? <div className="shell-members">{members}</div> : null}
+        {members ? (
+          <div className="shell-members">
+            {membersCollapsed ? (
+              <div className="flex h-full items-start justify-center py-3">
+                <Tooltip label="Show people">
+                  <Button type="button" variant="ghost" size="icon" aria-label="Show people list" aria-expanded={false} onClick={() => setMembersCollapsed(false)}>
+                    <PanelRight className="h-4 w-4" />
+                  </Button>
+                </Tooltip>
+              </div>
+            ) : (
+              members
+            )}
+          </div>
+        ) : null}
       </div>
 
       {navOpen ? (
@@ -185,6 +246,7 @@ export function AppShell({
 
       {members && membersOpen ? <PeopleDrawer onClose={() => setMembersOpen(false)}>{members}</PeopleDrawer> : null}
       <QuickSwitcher />
+      <ShellShortcuts />
     </div>
   );
 }

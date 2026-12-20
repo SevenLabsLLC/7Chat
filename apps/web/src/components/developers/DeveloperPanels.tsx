@@ -47,8 +47,15 @@ export function DevelopersPanel() {
         {error ? <p className="text-sm text-danger">{error}</p> : null}
         <Button type="submit">Create bot</Button>
       </form>
-      {bots.isLoading ? <p className="text-sm text-muted">Loading bots…</p> : null}
-      {bots.isError ? <p className="text-sm text-danger">{errorText(bots.error, "Bots could not be loaded.")}</p> : null}
+      {bots.isLoading ? <p role="status" className="text-sm text-muted">Loading bots…</p> : null}
+      {bots.isError ? (
+        <p role="alert" className="text-sm text-danger">
+          {errorText(bots.error, "Bots could not be loaded.")}{" "}
+          <button type="button" className="underline" onClick={() => void bots.refetch()}>
+            Retry
+          </button>
+        </p>
+      ) : null}
       {bots.data && bots.data.bots.length === 0 ? <p className="text-sm text-muted">No bots yet.</p> : null}
       {bots.data && bots.data.bots.length > 0 ? (
         <div className="flex flex-wrap gap-2">

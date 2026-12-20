@@ -42,7 +42,7 @@ export function NotificationsPanel() {
           Email is not sent. Web push is not implemented, so closing this tab stops browser alerts. Quiet hours are stored only and are not applied.
         </p>
       ) : null}
-      {query.isLoading ? <p className="mt-6 text-sm text-muted">Loading notifications…</p> : null}
+      {query.isLoading ? <p role="status" className="mt-6 text-sm text-muted">Loading notifications…</p> : null}
       {query.isError ? (
         <div className="mt-6">
           <p className="text-sm text-danger">{errorText(query.error, "Notifications could not be loaded.")}</p>

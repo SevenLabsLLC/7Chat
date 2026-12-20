@@ -10,7 +10,17 @@ export function ModerationPanel({ communityId }: { communityId: string }) {
   const detail = useQuery({ queryKey: ["community", communityId], queryFn: () => api.community(communityId) });
   const allowed = detail.data?.permissions.includes("ModerateMembers") ?? false;
 
-  if (detail.isLoading) return <p className="px-4 py-6 text-sm text-muted">Loading moderation…</p>;
+  if (detail.isLoading) return <p role="status" className="px-4 py-6 text-sm text-muted">Loading moderation…</p>;
+  if (detail.isError) {
+    return (
+      <div className="px-4 py-6">
+        <p role="alert" className="text-sm text-danger">{errorText(detail.error, "Moderation could not be loaded.")}</p>
+        <Button className="mt-3" type="button" variant="secondary" size="sm" onClick={() => void detail.refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
   if (!allowed) return <p className="px-4 py-6 text-sm text-muted">You cannot moderate this community.</p>;
 
   const textChannels = detail.data?.channels.filter((channel) => channel.type === "text") ?? [];
@@ -40,7 +50,17 @@ export function AuditPanel({ communityId }: { communityId: string }) {
     enabled: allowed,
   });
 
-  if (detail.isLoading) return <p className="px-4 py-6 text-sm text-muted">Loading the audit log…</p>;
+  if (detail.isLoading) return <p role="status" className="px-4 py-6 text-sm text-muted">Loading the audit log…</p>;
+  if (detail.isError) {
+    return (
+      <div className="px-4 py-6">
+        <p role="alert" className="text-sm text-danger">{errorText(detail.error, "The audit log could not be loaded.")}</p>
+        <Button className="mt-3" type="button" variant="secondary" size="sm" onClick={() => void detail.refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
   if (!allowed) return <p className="px-4 py-6 text-sm text-muted">You cannot read this audit log.</p>;
 
   return (
