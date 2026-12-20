@@ -32,6 +32,7 @@ import { Prisma } from "@prisma/client";
 import type { ConversationAccess } from "../access/access.service";
 import { AccessService } from "../access/access.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { SocketSessionRegistry } from "../realtime/socket-session.registry";
 import { excerptForAudit, keywordHit, normalizeKeyword } from "./keywords";
 
 const TIMEOUT_MAX_MS = 28 * 24 * 60 * 60 * 1000;
@@ -42,6 +43,7 @@ export class ModerationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: AccessService,
+    private readonly sockets: SocketSessionRegistry,
   ) {}
 
   async warningsFor(userId: string): Promise<{ warnings: WarningView[] }> {
@@ -149,6 +151,7 @@ export class ModerationService {
         summary: `Kicked ${target.username}: ${input.reason}`,
       });
     });
+    this.sockets.leaveCommunity(input.userId, communityId);
     return { ok: true };
   }
 
@@ -169,6 +172,7 @@ export class ModerationService {
         });
         return created;
       });
+      this.sockets.leaveCommunity(input.userId, communityId);
       return { id: ban.id };
     } catch (error) {
       if (isUnique(error)) throw new ConflictException("That person is already banned");

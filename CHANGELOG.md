@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Phase 1 authorization and session fixes
+
+- Live message, reaction, poll, and thread events go to user rooms of people who can read that conversation. A member without `ViewChannel` no longer receives a private channel over Socket.IO.
+- Logout, password reset, and staff session revoke disconnect matching sockets. Leave, kick, and ban drop that user from the community presence room.
+- Email verification and password reset confirm claim the token once. Invite `maxUses` is claimed in the same transaction as membership.
+- This is not a deploy. Messages are not end-to-end encrypted. Files are not malware-scanned.
+
 ## Unreleased — Seven Labs ID sign-in
 
 - The web sign-in page can send the browser to a local Keycloak realm when `OIDC_ENABLED=true`. The API uses authorization code with S256 PKCE and then sets the existing session cookie. The flag defaults to off.

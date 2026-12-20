@@ -6,6 +6,7 @@ import { API_ENV } from "../env";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { PasswordService } from "./password.service";
+import { SessionService } from "./session.service";
 import { hashSessionToken, generateSessionToken } from "./session-token";
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -17,6 +18,7 @@ export class AccountMailService {
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordService,
     private readonly mail: MailService,
+    private readonly sessions: SessionService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -55,10 +57,12 @@ export class AccountMailService {
     if (!row || row.usedAt || row.expiresAt.getTime() <= Date.now()) {
       throw new BadRequestException("That link is invalid or expired");
     }
-    await this.prisma.$transaction([
-      this.prisma.emailVerificationToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
-      this.prisma.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: new Date() } }),
-    ]);
+    const claimed = await this.prisma.emailVerificationToken.updateMany({
+      where: { id: row.id, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count !== 1) throw new BadRequestException("That link is invalid or expired");
+    await this.prisma.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: new Date() } });
     return { ok: true };
   }
 
@@ -96,15 +100,14 @@ export class AccountMailService {
     if (!row || row.usedAt || row.expiresAt.getTime() <= Date.now()) {
       throw new BadRequestException("That link is invalid or expired");
     }
+    const claimed = await this.prisma.passwordResetToken.updateMany({
+      where: { id: row.id, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count !== 1) throw new BadRequestException("That link is invalid or expired");
     const passwordHash = await this.passwords.hash(input.password);
-    await this.prisma.$transaction([
-      this.prisma.passwordResetToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
-      this.prisma.user.update({ where: { id: row.userId }, data: { passwordHash } }),
-      this.prisma.session.updateMany({
-        where: { userId: row.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
-    ]);
+    await this.prisma.user.update({ where: { id: row.userId }, data: { passwordHash } });
+    await this.sessions.revokeAllForUser(row.userId);
     return { ok: true };
   }
 }

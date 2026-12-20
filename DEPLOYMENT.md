@@ -1,6 +1,6 @@
 # Deployment
 
-Milestone 1 is meant to run on a developer machine. There is no production hosting, no TLS terminator in the default Compose file, and no secret manager.
+The default Compose file is a developer stack. There is no production hosting in this repository, and this document is not a live deploy. `docker-compose.production.yml` is a TLS shape for a host you run yourself. Do not treat it as a deploy of chat.seven-labs.com.
 
 ## Environment
 
@@ -25,7 +25,7 @@ Apply migrations with `pnpm db:migrate` (`prisma migrate deploy`) against `DATAB
 
 ## Docker Compose
 
-Milestone 1 verification ran the API and web on the host (PostgreSQL and Redis installed locally). Docker was not available in that environment, and port 5432 was already taken, so `docker compose up` was not executed there. The Compose file and Dockerfiles are still part of the repo.
+The Compose file and Dockerfiles are in the repo. A given machine may run the API against host Postgres and Redis instead of Compose. That does not change what the files describe.
 
 From the repo root:
 

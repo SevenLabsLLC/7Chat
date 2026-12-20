@@ -3,6 +3,7 @@ import type { ApiEnv } from "@7chat/config";
 import type { User } from "@prisma/client";
 import { API_ENV } from "../env";
 import { PrismaService } from "../prisma/prisma.service";
+import { SocketSessionRegistry } from "../realtime/socket-session.registry";
 import { generateSessionToken, hashSessionToken } from "./session-token";
 
 export interface SessionMeta {
@@ -19,6 +20,7 @@ export interface CreatedSession {
 export class SessionService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly sockets: SocketSessionRegistry,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -42,6 +44,16 @@ export class SessionService {
       where: { tokenHash: hashSessionToken(token), revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    this.sockets.disconnectToken(token);
+  }
+
+  async revokeAllForUser(userId: string): Promise<number> {
+    const result = await this.prisma.session.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    this.sockets.disconnectUser(userId);
+    return result.count;
   }
 
   async resolve(token: string): Promise<User | null> {

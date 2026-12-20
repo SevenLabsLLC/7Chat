@@ -9,7 +9,7 @@ import { Permission, hasPermission } from "@7chat/permissions";
 import type { MessageView, PollView } from "@7chat/types";
 import type { CreatePollInput } from "@7chat/validation";
 import { AccessService } from "../access/access.service";
-import { audienceOf, MessagesService } from "../messages/messages.service";
+import { MessagesService } from "../messages/messages.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 
@@ -38,7 +38,7 @@ export class PollsService {
     });
     const view = await this.messages.presentById(userId, conversationId, message.id);
     const access = await this.access.assertConversation(userId, conversationId, "read");
-    this.realtime.messageCreated(view, audienceOf(access));
+    this.realtime.messageCreated(view, await this.messages.realtimeAudience(access));
     return view;
   }
 
@@ -85,7 +85,7 @@ export class PollsService {
         optionId,
         poll: rest,
       },
-      audienceOf(access),
+      await this.messages.realtimeAudience(access),
     );
     return view;
   }

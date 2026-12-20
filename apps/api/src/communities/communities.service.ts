@@ -39,6 +39,7 @@ import { ImageMediaService } from "../media/image-media.service";
 import { MessagesService } from "../messages/messages.service";
 import { ModerationService } from "../moderation/moderation.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { SocketSessionRegistry } from "../realtime/socket-session.registry";
 import { UsersService } from "../users/users.service";
 
 const PRIVATE_DENY = Permission.ViewChannel | Permission.SendMessages;
@@ -52,6 +53,7 @@ export class CommunitiesService {
     private readonly messages: MessagesService,
     private readonly moderation: ModerationService,
     private readonly images: ImageMediaService,
+    private readonly sockets: SocketSessionRegistry,
   ) {}
 
   async listMine(userId: string): Promise<{ communities: CommunitySummary[] }> {
@@ -231,10 +233,23 @@ export class CommunitiesService {
       where: { communityId_userId: { communityId: invite.communityId, userId } },
     });
     if (!existing) {
-      await this.prisma.$transaction([
-        this.prisma.communityMember.create({ data: { communityId: invite.communityId, userId } }),
-        this.prisma.invite.update({ where: { id: invite.id }, data: { useCount: { increment: 1 } } }),
-      ]);
+      await this.prisma.$transaction(async (tx) => {
+        const live = await tx.invite.findUnique({ where: { id: invite.id } });
+        if (!live || live.revokedAt) throw new NotFoundException("Invite not found");
+        if (live.expiresAt && live.expiresAt.getTime() <= Date.now()) {
+          throw new ForbiddenException("Invite expired");
+        }
+        if (live.maxUses != null) {
+          const claimed = await tx.invite.updateMany({
+            where: { id: live.id, revokedAt: null, useCount: { lt: live.maxUses } },
+            data: { useCount: { increment: 1 } },
+          });
+          if (claimed.count !== 1) throw new ForbiddenException("Invite has no uses left");
+        } else {
+          await tx.invite.update({ where: { id: live.id }, data: { useCount: { increment: 1 } } });
+        }
+        await tx.communityMember.create({ data: { communityId: live.communityId, userId } });
+      });
     }
     return this.get(userId, invite.communityId);
   }
@@ -248,6 +263,7 @@ export class CommunitiesService {
       this.prisma.roleAssignment.deleteMany({ where: { communityId, userId } }),
       this.prisma.communityMember.delete({ where: { communityId_userId: { communityId, userId } } }),
     ]);
+    this.sockets.leaveCommunity(userId, communityId);
     return { ok: true as const };
   }
 
