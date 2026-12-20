@@ -2,6 +2,14 @@ import type { PublicUser } from "@7chat/types";
 import type { ThemePreference } from "@7chat/ui";
 import { create } from "zustand";
 import { applyAppearance, readAppearance } from "@/lib/appearance";
+import {
+  MEMBERS_COLLAPSED_KEY,
+  REDUCED_MOTION_KEY,
+  SIDEBAR_COLLAPSED_KEY,
+  applyReducedMotion,
+  readFlag,
+  writeFlag,
+} from "@/lib/shell-prefs";
 
 export type AuthStatus = "unknown" | "anonymous" | "authenticated";
 export type { ThemePreference };
@@ -13,9 +21,15 @@ interface SessionState {
   accent: string | null;
   navOpen: boolean;
   membersOpen: boolean;
+  sidebarCollapsed: boolean;
+  membersCollapsed: boolean;
+  reducedMotion: boolean;
   setUser: (user: PublicUser | null) => void;
   setNavOpen: (open: boolean) => void;
   setMembersOpen: (open: boolean) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  setMembersCollapsed: (collapsed: boolean) => void;
+  setReducedMotion: (enabled: boolean) => void;
   setAppearance: (theme: ThemePreference, accent: string | null) => void;
 }
 
@@ -31,6 +45,8 @@ function browserStorage(): Storage | undefined {
 
 const initial = readAppearance(browserStorage(), systemPrefersDark());
 
+const initialReducedMotion = readFlag(browserStorage(), REDUCED_MOTION_KEY);
+
 if (typeof document !== "undefined") {
   applyAppearance({
     preference: initial.preference,
@@ -39,6 +55,7 @@ if (typeof document !== "undefined") {
     root: document.documentElement,
     storage: browserStorage(),
   });
+  applyReducedMotion(document.documentElement, initialReducedMotion);
 }
 
 export const useSession = create<SessionState>((set) => ({
@@ -48,9 +65,25 @@ export const useSession = create<SessionState>((set) => ({
   accent: initial.accent,
   navOpen: false,
   membersOpen: false,
+  sidebarCollapsed: readFlag(browserStorage(), SIDEBAR_COLLAPSED_KEY),
+  membersCollapsed: readFlag(browserStorage(), MEMBERS_COLLAPSED_KEY),
+  reducedMotion: initialReducedMotion,
   setUser: (user) => set({ user, status: user ? "authenticated" : "anonymous" }),
   setNavOpen: (navOpen) => set({ navOpen }),
   setMembersOpen: (membersOpen) => set({ membersOpen }),
+  setSidebarCollapsed: (sidebarCollapsed) => {
+    writeFlag(browserStorage(), SIDEBAR_COLLAPSED_KEY, sidebarCollapsed);
+    set({ sidebarCollapsed });
+  },
+  setMembersCollapsed: (membersCollapsed) => {
+    writeFlag(browserStorage(), MEMBERS_COLLAPSED_KEY, membersCollapsed);
+    set({ membersCollapsed });
+  },
+  setReducedMotion: (reducedMotion) => {
+    writeFlag(browserStorage(), REDUCED_MOTION_KEY, reducedMotion);
+    if (typeof document !== "undefined") applyReducedMotion(document.documentElement, reducedMotion);
+    set({ reducedMotion });
+  },
   setAppearance: (theme, accent) => {
     const applied = applyAppearance({
       preference: theme,

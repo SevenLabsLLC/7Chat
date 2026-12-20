@@ -35,7 +35,7 @@ Compiling is not Production ready. This branch was not deployed.
 | Categories, text, forum, voice channel types | Tested | Voice media still needs LiveKit |
 | Roles, overrides, owner bypass | Tested | Server-side bits |
 | Private channels | Tested | HTTP isolation existed. Phase 1 closed the Socket.IO leak |
-| Server folders / community grouping | Not implemented | Left for a later phase |
+| Server folders / community grouping | Implemented | Saved in this browser. Phase 2 unit tests cover the layout helpers. Not an account setting |
 | Discovery of public communities | Implemented | List of public communities, not a storefront |
 
 ## Messaging
@@ -119,6 +119,9 @@ Compiling is not Production ready. This branch was not deployed.
 | Desktop apps | Not implemented | Left for a later phase |
 | PWA shell cache | Tested | Does not cache API or message text |
 | Themes and accessibility shell | Tested | Web and UI unit tests |
+| Collapsible channel and people lists | Implemented | Desktop collapse. Narrow drawers unchanged |
+| User settings screen | Implemented | Groups preferences that already exist. Quiet hours stay unapplied |
+| Context menus, tooltips, extra shortcuts | Implemented | Actions that already existed. Ctrl+K unchanged |
 | Payments | Not implemented | Left for a later phase |
 | End-to-end encryption | Not implemented | Do not claim it |
 

@@ -7,6 +7,7 @@ import { EmojiPicker } from "@/components/messages/EmojiPicker";
 import { MarkdownBody } from "@/components/messages/MarkdownBody";
 import { MentionSuggestions } from "@/components/messages/MentionSuggestions";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, contextMenuFromEvent, contextMenuFromKeyboard, type ContextMenuItem } from "@/components/ui/context-menu";
 import { api } from "@/lib/api";
 import { activeMention, applyMention, insertText } from "@/lib/composer-text";
 import { readDraft, writeDraft, type DraftReply } from "@/lib/drafts";
@@ -511,7 +512,7 @@ function ConversationView({
       {call ? <CallJoin conversationId={conversationId} kind={call.kind} title={call.title} /> : null}
 
       {history.isLoading ? (
-        <p className="px-4 py-6 text-sm text-muted">Loading messages…</p>
+        <p role="status" className="px-4 py-6 text-sm text-muted">Loading messages…</p>
       ) : history.isError ? (
         <div className="px-4 py-6">
           <p role="alert" className="text-sm text-danger">
@@ -961,8 +962,35 @@ function MessageRow({
     hour: "numeric",
     minute: "2-digit",
   });
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const items: ContextMenuItem[] = message.deleted
+    ? []
+    : [
+        { id: "reply", label: "Reply", onSelect: onReply },
+        ...(showThread ? [{ id: "thread", label: message.thread ? "Open thread" : "Start thread", onSelect: onThread }] : []),
+        { id: "save", label: message.bookmarked ? "Unsave" : "Save", onSelect: onBookmark },
+        ...REACTIONS.map((emoji) => ({ id: `react-${emoji}`, label: `React ${emoji}`, onSelect: () => onReact(emoji) })),
+        ...(mine
+          ? [
+              { id: "edit", label: "Edit", onSelect: onEdit },
+              { id: "delete", label: "Delete", danger: true, onSelect: onDelete },
+            ]
+          : []),
+      ];
   return (
-    <article className="group rounded-md px-2 py-1 hover:bg-surface">
+    <article
+      className="group rounded-md px-2 py-1 hover:bg-surface"
+      tabIndex={0}
+      onContextMenu={(event) => {
+        if (items.length === 0) return;
+        setMenu(contextMenuFromEvent(event));
+      }}
+      onKeyDown={(event) => {
+        if (items.length === 0) return;
+        const point = contextMenuFromKeyboard(event);
+        if (point) setMenu(point);
+      }}
+    >
       <div className="flex items-baseline gap-2">
         <span className="text-sm font-semibold" style={{ color: message.author.accentColor }}>
           {message.author.displayName}
@@ -1084,6 +1112,7 @@ function MessageRow({
           ) : null}
         </MessageActions>
       ) : null}
+      {menu ? <ContextMenu x={menu.x} y={menu.y} label="Message actions" items={items} onClose={() => setMenu(null)} /> : null}
     </article>
   );
 }

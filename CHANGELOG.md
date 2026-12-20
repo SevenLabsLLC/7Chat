@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Phase 2 interface modernization
+
+- The community rail can group communities into folders saved in this browser. Drag-and-drop and a context menu change that order. Discovery and membership are unchanged.
+- Desktop channel and people lists can collapse. User controls stay at the bottom of the sidebar. `/settings` groups account, appearance, notifications, accessibility, and a voice note. Quiet hours can be saved and are still not applied.
+- Context menus, rail tooltips, and shortcuts for search, settings, and the shortcut list sit beside the existing shell. This is not a deploy. Messages are not end-to-end encrypted. Files are not malware-scanned.
+
 ## Unreleased — Phase 1 authorization and session fixes
 
 - Live message, reaction, poll, and thread events go to user rooms of people who can read that conversation. A member without `ViewChannel` no longer receives a private channel over Socket.IO.

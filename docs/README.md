@@ -22,4 +22,4 @@ Phase 1 audit documents in this folder describe the same tree:
 - [TESTING.md](TESTING.md)
 - [DEPLOYMENT.md](DEPLOYMENT.md)
 
-The current server and web product includes accounts, communities, text, forums, direct messages, attachments, search, moderation, bots, LiveKit tokens, and the Milestone 7 hardening. The Android app signs in and can open a text channel. Voice is not in that app. Later items in the roadmap are not implemented. Messages are not end-to-end encrypted. Uploaded files are not malware-scanned.
+The current server and web product includes accounts, communities, text, forums, direct messages, attachments, search, moderation, bots, LiveKit tokens, and the Milestone 7 hardening. The web shell also has browser-only community folders, collapsible desktop lists, a user settings page, and the earlier theme, drawer, and quick-switcher work. The Android app signs in and can open a text channel. Voice is not in that app. Later items in the roadmap are not implemented. Messages are not end-to-end encrypted. Uploaded files are not malware-scanned.

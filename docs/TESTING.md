@@ -24,7 +24,7 @@ Root `pnpm test` builds `packages/*`, runs `prisma generate`, then every workspa
 | `@7chat/validation` | Vitest | Register and login schemas |
 | `@7chat/sdk` | Vitest | Auth client requests |
 | `@7chat/api` | Vitest | Unit tests plus integration tests against Postgres |
-| `@7chat/web` | Vitest | Client helpers: drafts, mentions, themes, PWA cache, alerts, switcher |
+| `@7chat/web` | Vitest | Client helpers: drafts, mentions, themes, PWA cache, alerts, switcher, rail folders, shortcuts |
 
 `@7chat/admin`, `@7chat/worker`, and `@7chat/gateway` have no `test` script.
 
@@ -39,20 +39,17 @@ Those files boot the Nest app, apply `prisma migrate deploy`, and talk to the re
 
 ## Results recorded on this branch
 
-Baseline, before Phase 1 code changes, from `origin/main` `00c7929`:
+Phase 1 baseline and results stay in the Phase 1 notes. This Phase 2 branch started from `origin/main` at `0eb19c5`.
 
-- `pnpm typecheck`: passed
-- `pnpm test`: **174 passed, 0 failed**
+On this branch:
+
+- `pnpm typecheck`: passed. Exit 0
+- `pnpm test`: passed. Exit 0. **186 passed, 0 failed**
+- `@7chat/api`: 87 passed, 27 files
+- `@7chat/web`: 60 passed, 17 files
 - Lint: not present
 
-After Phase 1:
-
-- `pnpm typecheck`: passed
-- `pnpm test`: **179 passed, 0 failed**
-- `@7chat/api`: 87 passed, 27 files
-- `@7chat/web`: 53 passed, 14 files
-
-The five new tests check private-channel socket isolation, logout disconnect, password-reset disconnect, kick stopping live channel messages, and a single-use invite.
+The seven new web tests cover rail folder layout, shell shortcuts, and quiet-hour time fields.
 
 ## Not run
 

@@ -210,7 +210,15 @@ function AccountRecords() {
     <div className="mt-8 space-y-6">
       <section>
         <h2 className="text-lg font-semibold">Warnings</h2>
-        {warnings.isLoading ? <p className="mt-2 text-sm text-muted">Loading warnings…</p> : null}
+        {warnings.isLoading ? <p role="status" className="mt-2 text-sm text-muted">Loading warnings…</p> : null}
+        {warnings.isError ? (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {errorText(warnings.error, "Warnings could not be loaded.")}{" "}
+            <button type="button" className="underline" onClick={() => void warnings.refetch()}>
+              Retry
+            </button>
+          </p>
+        ) : null}
         {warnings.data?.warnings.length === 0 ? <p className="mt-2 text-sm text-muted">No warnings.</p> : null}
         <ul className="mt-2 space-y-2">
           {warnings.data?.warnings.map((warning) => (
@@ -224,6 +232,15 @@ function AccountRecords() {
       </section>
       <section>
         <h2 className="text-lg font-semibold">Bans</h2>
+        {bans.isLoading ? <p role="status" className="mt-2 text-sm text-muted">Loading bans…</p> : null}
+        {bans.isError ? (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {errorText(bans.error, "Bans could not be loaded.")}{" "}
+            <button type="button" className="underline" onClick={() => void bans.refetch()}>
+              Retry
+            </button>
+          </p>
+        ) : null}
         {bans.data?.bans.length === 0 ? <p className="mt-2 text-sm text-muted">No active bans.</p> : null}
         <ul className="mt-2 space-y-3">
           {bans.data?.bans.map((ban) => (

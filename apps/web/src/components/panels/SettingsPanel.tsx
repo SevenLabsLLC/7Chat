@@ -35,12 +35,17 @@ export function SettingsPanel({ communityId }: { communityId: string }) {
     retry: false,
   });
 
-  if (detail.isLoading) return <p className="px-4 py-6 text-sm text-muted">Loading settings…</p>;
+  if (detail.isLoading) return <p role="status" className="px-4 py-6 text-sm text-muted">Loading settings…</p>;
   if (detail.isError) {
     return (
-      <p className="px-4 py-6 text-sm text-danger">
-        {errorText(detail.error, "Settings could not be loaded.")}
-      </p>
+      <div className="px-4 py-6">
+        <p role="alert" className="text-sm text-danger">
+          {errorText(detail.error, "Settings could not be loaded.")}
+        </p>
+        <Button className="mt-3" type="button" variant="secondary" size="sm" onClick={() => void detail.refetch()}>
+          Try again
+        </Button>
+      </div>
     );
   }
   if (!detail.data) return null;

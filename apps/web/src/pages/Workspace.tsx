@@ -12,6 +12,7 @@ import { NotificationsPanel } from "@/components/panels/NotificationsPanel";
 import { ProfilePanel } from "@/components/panels/ProfilePanel";
 import { SearchPanel } from "@/components/panels/SearchPanel";
 import { SettingsPanel } from "@/components/panels/SettingsPanel";
+import { UserSettingsPanel } from "@/components/panels/UserSettingsPanel";
 import { DevelopersPanel } from "@/components/developers/DeveloperPanels";
 import { AuditPanel, ModerationPanel } from "@/components/moderation/ModerationPanels";
 import { StatusDot, statusLabel } from "@/components/people/StatusDot";
@@ -107,6 +108,8 @@ function WorkspaceBody() {
     main = <BookmarksPanel />;
   } else if (path === "/profile") {
     main = <ProfilePanel />;
+  } else if (path === "/settings") {
+    main = <UserSettingsPanel />;
   } else if (path === "/developers") {
     main = <DevelopersPanel />;
   } else if (communityId && path === `/c/${communityId}/settings`) {
@@ -168,7 +171,7 @@ function WorkspaceBody() {
       <div className="px-4 py-6">
         <h1 className="text-xl font-semibold">{detail.data?.community.name ?? "Community"}</h1>
         <p className="mt-2 text-sm text-muted">{detail.data?.community.description || "Choose a channel."}</p>
-        {detail.isLoading ? <p className="mt-4 text-sm text-muted">Loading community…</p> : null}
+        {detail.isLoading ? <p role="status" className="mt-4 text-sm text-muted">Loading community…</p> : null}
       </div>
     );
   }

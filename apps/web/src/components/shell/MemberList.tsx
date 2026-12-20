@@ -1,8 +1,10 @@
 import type { PublicProfile } from "@7chat/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { StatusDot, statusLabel } from "@/components/people/StatusDot";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, contextMenuFromEvent, contextMenuFromKeyboard, type ContextMenuItem } from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/media";
@@ -14,6 +16,8 @@ export function MemberList({ communityId }: { communityId: string }) {
   const live = useLivePresence((state) => state.byUser);
   const me = useSession((state) => state.user);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[]; label: string } | null>(null);
   const members = useQuery({ queryKey: ["members", communityId], queryFn: () => api.members(communityId) });
   const roles = useQuery({ queryKey: ["roles", communityId], queryFn: () => api.roles(communityId) });
   const detail = useQuery({ queryKey: ["community", communityId], queryFn: () => api.community(communityId) });
@@ -25,9 +29,13 @@ export function MemberList({ communityId }: { communityId: string }) {
   return (
     <aside aria-label="People" className="px-3 py-4">
       <p className="px-2 text-xs font-medium uppercase tracking-[0.16em] text-muted">People</p>
-      {members.isLoading ? <p className="mt-3 px-2 text-sm text-muted">Loading people…</p> : null}
+      {members.isLoading ? (
+        <p role="status" className="mt-3 px-2 text-sm text-muted">
+          Loading people…
+        </p>
+      ) : null}
       {members.isError ? (
-        <p className="mt-3 px-2 text-sm text-danger">
+        <p role="alert" className="mt-3 px-2 text-sm text-danger">
           {errorText(members.error, "People could not be loaded.")}{" "}
           <button type="button" className="underline" onClick={() => void members.refetch()}>
             Retry
@@ -38,8 +46,33 @@ export function MemberList({ communityId }: { communityId: string }) {
       <ul className="mt-3 space-y-2">
         {members.data?.members.map((member) => {
           const status = live[member.user.id] ?? member.user.status;
+          const items: ContextMenuItem[] = [
+            {
+              id: "message",
+              label: `Message @${member.user.username}`,
+              disabled: member.user.id === me?.id || member.user.bot,
+              onSelect: () => {
+                void api.openConversation({ kind: "dm", username: member.user.username }).then((conversation) => {
+                  void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+                  navigate(`/dm/${conversation.id}`);
+                });
+              },
+            },
+          ];
           return (
-            <li key={member.user.id} className="rounded-md px-2 py-2">
+            <li
+              key={member.user.id}
+              className="rounded-md px-2 py-2"
+              tabIndex={0}
+              onContextMenu={(event) => {
+                const point = contextMenuFromEvent(event);
+                setMenu({ ...point, label: member.user.displayName, items });
+              }}
+              onKeyDown={(event) => {
+                const point = contextMenuFromKeyboard(event);
+                if (point) setMenu({ ...point, label: member.user.displayName, items });
+              }}
+            >
               <div className="flex items-center gap-2">
                 <Avatar profile={member.user} />
                 <div className="min-w-0">
@@ -80,6 +113,7 @@ export function MemberList({ communityId }: { communityId: string }) {
           );
         })}
       </ul>
+      {menu ? <ContextMenu x={menu.x} y={menu.y} label={menu.label} items={menu.items} onClose={() => setMenu(null)} /> : null}
     </aside>
   );
 }

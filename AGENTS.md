@@ -16,7 +16,7 @@ Implemented when the tests are green:
 - Android app in `apps/android`: register, sign in, encrypted bearer storage, and text channels. The JVM client tests cover the HTTP calls. Voice, forums, and direct messages are not in that app. No emulator system image is installed
 - Socket.IO in `apps/api`, authenticated with the same session. Presence in Redis
 - Zod validation, CORS allowlist, auth, message, upload, search, and voice-token rate limits
-- Web rail, channels, messages, friends, direct messages, and the Milestone 3 controls
+- Web rail, channels, messages, friends, direct messages, and the Milestone 3 controls. Phase 2 adds browser-only community folders, desktop collapse for the channel and people lists, a user settings page, context menus, and shortcuts for actions that already existed
 - LiveKit room tokens for voice channels and direct or group calls. The web client joins, mutes, deafens, toggles camera and screen share, and shows LiveKit connection state. The API secret stays on the server. TURN is not configured
 - Bot accounts and bot tokens, incoming webhooks, and slash commands. Bots poll the API. The API does not call a URL the bot owner supplies. The web app has a developer portal
 - A web app manifest and a service worker that caches the shell. It does not cache API responses, does not store message text, and does not deliver web push

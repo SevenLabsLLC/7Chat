@@ -208,6 +208,19 @@ Status: the web client below is implemented. A checked item is what the code doe
 - [x] Replies, friend requests, group messages, and thread replies stay in the product as they were. A thread reply alerts when it is a mention. A plain thread reply does not raise a browser alert
 - [x] The service worker still caches only the shell. It does not subscribe to push and does not cache message text
 
+## Phase 2 — Interface modernization
+
+Status: the web client changes below are in the tree. A checked item is what the code does. This pass does not deploy. Folders and collapsed panes stay in this browser. Messages are not end-to-end encrypted. Uploaded files stay `not_scanned`.
+
+- [x] Community folders and rail order are saved in this browser. Drag a community onto a folder or another rail item. A context menu can do the same move. Folders do not change membership or discovery
+- [x] A member with `ManageChannels` can drag a channel onto a category, or use the channel context menu. That calls the existing channel update route
+- [x] From 768px the channel list can collapse to a strip. From 1280px the people list can collapse the same way. Narrow drawers are unchanged
+- [x] The channel sidebar keeps the signed-in user, theme, settings, and sign out at the bottom
+- [x] Context menus on a community, folder, channel, member, and message list actions that already exist. Tooltips name icon-only rail controls on hover and focus
+- [x] Ctrl+K still opens the jump list. `/` opens search when the caret is not in a field. Alt+, opens user settings. Ctrl+/ lists those shortcuts
+- [x] `/settings` groups account, appearance, notifications, accessibility, and voice. Quiet hours use the existing preference routes and stay unapplied. Browser notification permission is still requested only on the notifications page. Voice controls stay on the call bar
+- [x] Loading text uses `role="status"`. Failed loads that lacked a retry now offer one. A browser reduced-motion preference joins the existing `prefers-reduced-motion` rule. Theme contrast tokens are unchanged
+
 ## Later, not in this milestone
 
 - Meilisearch. Message search is Postgres full-text for now
