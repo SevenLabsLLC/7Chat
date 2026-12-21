@@ -6,6 +6,7 @@ import { MarkdownBody } from "@/components/messages/MarkdownBody";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { channelMessagePath, conversationMessagePath } from "@/lib/message-path";
 import { errorText } from "@/lib/errors";
 
 export function SearchPanel() {
@@ -70,8 +71,10 @@ export function SearchPanel() {
 
 function targetFor(hit: SearchHit): string {
   if (hit.channelId && hit.communityId) {
-    const thread = hit.kind === "thread" ? `?thread=${hit.conversationId}` : "";
-    return `/c/${hit.communityId}/channels/${hit.channelId}${thread}`;
+    return channelMessagePath(hit.communityId, hit.channelId, {
+      threadId: hit.kind === "thread" ? hit.conversationId : null,
+      messageId: hit.message.id,
+    });
   }
-  return `/dm/${hit.conversationId}`;
+  return conversationMessagePath(hit.conversationId, hit.message.id);
 }

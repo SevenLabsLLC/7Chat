@@ -10,6 +10,7 @@ import { DiscoverPanel } from "@/components/panels/DiscoverPanel";
 import { FriendsPanel } from "@/components/panels/FriendsPanel";
 import { NotificationsPanel } from "@/components/panels/NotificationsPanel";
 import { ProfilePanel } from "@/components/panels/ProfilePanel";
+import { PublicProfilePanel } from "@/components/panels/PublicProfilePanel";
 import { SearchPanel } from "@/components/panels/SearchPanel";
 import { SettingsPanel } from "@/components/panels/SettingsPanel";
 import { UserSettingsPanel } from "@/components/panels/UserSettingsPanel";
@@ -49,6 +50,8 @@ function WorkspaceBody() {
   const channelId = params.channelId;
   const conversationId = params.conversationId;
   const inviteCode = params.code;
+  const profileUsername = params.username;
+  const jumpMessageId = searchParams.get("message");
 
   const detail = useQuery({
     queryKey: ["community", communityId],
@@ -108,6 +111,8 @@ function WorkspaceBody() {
     main = <BookmarksPanel />;
   } else if (path === "/profile") {
     main = <ProfilePanel />;
+  } else if (profileUsername && path === `/u/${profileUsername}`) {
+    main = <PublicProfilePanel />;
   } else if (path === "/settings") {
     main = <UserSettingsPanel />;
   } else if (path === "/developers") {
@@ -132,6 +137,7 @@ function WorkspaceBody() {
             ? { kind: conversation.data.kind, title: dmTitle }
             : undefined
         }
+        initialMessageId={jumpMessageId}
       />
     );
   } else if (communityId && channel?.type === "voice") {
@@ -146,6 +152,7 @@ function WorkspaceBody() {
     main = (
       <ForumPane
         channelId={channel.id}
+        conversationId={channel.conversationId}
         title={channel.name}
         subtitle={channel.topic || detail.data?.community.name}
       />
@@ -159,6 +166,7 @@ function WorkspaceBody() {
         title={channel.name}
         subtitle={channel.topic || (channel.restricted ? "Private channel" : detail.data?.community.name)}
         initialThreadId={thread}
+        initialMessageId={jumpMessageId}
         commandsCommunityId={communityId}
       />
     );
@@ -190,6 +198,7 @@ function WorkspaceBody() {
 
 function DmPeople({ people, selfId }: { people: PublicProfile[]; selfId?: string }) {
   const live = useLivePresence((state) => state.byUser);
+  const navigate = useNavigate();
   return (
     <aside aria-label="People" className="px-3 py-4">
       <p className="px-2 text-xs font-medium uppercase tracking-[0.16em] text-muted">People</p>
@@ -198,10 +207,10 @@ function DmPeople({ people, selfId }: { people: PublicProfile[]; selfId?: string
           const status = live[person.id] ?? person.status;
           return (
             <li key={person.id} className="px-2 py-1">
-              <p className="text-sm font-medium" style={{ color: person.accentColor }}>
+              <button type="button" className="text-left text-sm font-medium" style={{ color: person.accentColor }} onClick={() => navigate(`/u/${person.username}`)}>
                 {person.displayName}
                 {person.id === selfId ? <span className="ml-1 text-xs text-muted">you</span> : null}
-              </p>
+              </button>
               <p className="flex items-center gap-1 text-xs text-muted">
                 <StatusDot status={status} />
                 {person.customStatus || statusLabel(status)}

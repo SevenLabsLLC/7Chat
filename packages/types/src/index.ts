@@ -272,6 +272,8 @@ export interface MessageView {
   poll: PollView | null;
   thread: ThreadSummary | null;
   bookmarked: boolean;
+  /** True when this message is pinned in its conversation. */
+  pinned: boolean;
   createdAt: string;
   editedAt: string | null;
   /** Set when an incoming webhook posted the message. The author profile is the creator; displayName is the webhook label. */
@@ -280,7 +282,10 @@ export interface MessageView {
 
 export interface MessagePage {
   messages: MessageView[];
+  /** Id to pass as `cursor` to load older messages. Null when this page already includes the oldest. */
   nextCursor: string | null;
+  /** Id to pass as `newer` to load newer messages. Null when this page already includes the latest. */
+  newerCursor: string | null;
 }
 
 export interface ConversationDetail {
@@ -290,6 +295,8 @@ export interface ConversationDetail {
   communityId: string | null;
   channelId: string | null;
   canSend: boolean;
+  /** True when the caller may pin or unpin in this conversation. */
+  canPin: boolean;
   muted: boolean;
   members: PublicProfile[];
   unreadCount: number;

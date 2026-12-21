@@ -7,6 +7,7 @@ import {
   editMessageSchema,
   idParamSchema,
   markReadSchema,
+  markUnreadSchema,
   messageQuerySchema,
   muteSchema,
   type CreateConversationInput,
@@ -53,7 +54,7 @@ export class MessagesController {
     @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
     @Query(new ZodValidationPipe(messageQuerySchema)) query: MessageQuery,
   ) {
-    return this.messages.list(user.id, params.id, query.cursor, query.limit);
+    return this.messages.list(user.id, params.id, query);
   }
 
   @Post(":id/messages")
@@ -103,6 +104,40 @@ export class MessagesController {
     @Body(new ZodValidationPipe(markReadSchema)) body: { messageId?: string },
   ) {
     return this.messages.markRead(user.id, params.id, body.messageId);
+  }
+
+  @Post(":id/unread")
+  @ApiOperation({ summary: "Mark a conversation unread from a message, or from the latest message" })
+  unread(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(idParamSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(markUnreadSchema)) body: { messageId?: string },
+  ) {
+    return this.messages.markUnread(user.id, params.id, body.messageId);
+  }
+
+  @Get(":id/pins")
+  @ApiOperation({ summary: "Pinned messages in a conversation the caller can read" })
+  pins(@CurrentUser() user: PublicUser, @Param(new ZodValidationPipe(idParamSchema)) params: { id: string }) {
+    return this.messages.listPins(user.id, params.id);
+  }
+
+  @Put(":id/messages/:messageId/pin")
+  @ApiOperation({ summary: "Pin a message. Direct and group members can pin. A channel requires ManageCommunity." })
+  pin(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(messageParams)) params: { id: string; messageId: string },
+  ) {
+    return this.messages.pin(user.id, params.id, params.messageId);
+  }
+
+  @Delete(":id/messages/:messageId/pin")
+  @ApiOperation({ summary: "Unpin a message" })
+  unpin(
+    @CurrentUser() user: PublicUser,
+    @Param(new ZodValidationPipe(messageParams)) params: { id: string; messageId: string },
+  ) {
+    return this.messages.unpin(user.id, params.id, params.messageId);
   }
 
   @Get(":id/mention-candidates")

@@ -2,6 +2,7 @@ import type { AttachmentView, MessageView, SlashCommandView } from "@7chat/types
 import { ApiError } from "@7chat/sdk";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { useNavigate } from "react-router-dom";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from "react";
 import { EmojiPicker } from "@/components/messages/EmojiPicker";
 import { MarkdownBody } from "@/components/messages/MarkdownBody";
@@ -14,7 +15,8 @@ import { readDraft, writeDraft, type DraftReply } from "@/lib/drafts";
 import { filterMentionPeople } from "@/lib/mentions";
 import { errorText } from "@/lib/errors";
 import { attachmentUploadName } from "@/lib/files";
-import { appendMessage, applyPoll, patchReactions, setBookmarked } from "@/lib/messages";
+import { appendNewer, prependOlder, upsertJumpMessage, windowFromPage, type JumpWindow } from "@/lib/jump-window";
+import { appendMessage, applyPoll, patchReactions, setBookmarked, setPinned } from "@/lib/messages";
 import { usePending, type PendingMessage } from "@/lib/pending";
 import { useRealtime } from "@/lib/realtime";
 import { useMatchMedia } from "@/lib/use-media";
@@ -30,6 +32,7 @@ export function MessagePane({
   subtitle,
   onBack,
   initialThreadId,
+  initialMessageId,
   call,
   commandsCommunityId,
 }: {
@@ -38,6 +41,7 @@ export function MessagePane({
   subtitle?: string;
   onBack?: () => void;
   initialThreadId?: string | null;
+  initialMessageId?: string | null;
   call?: { kind: "dm" | "group"; title: string };
   commandsCommunityId?: string;
 }) {
@@ -49,6 +53,7 @@ export function MessagePane({
         title="Thread"
         subtitle={`In ${title}`}
         onBack={() => setThreadId(null)}
+        initialMessageId={initialMessageId}
       />
     );
   }
@@ -61,6 +66,7 @@ export function MessagePane({
         onOpenThread={onBack ? undefined : setThreadId}
         call={onBack ? undefined : call}
         commandsCommunityId={onBack ? undefined : commandsCommunityId}
+        jumpMessageId={initialMessageId ?? null}
       />
   );
 }
@@ -73,6 +79,7 @@ function ConversationView({
   onOpenThread,
   call,
   commandsCommunityId,
+  jumpMessageId,
 }: {
   conversationId: string;
   title: string;
@@ -81,8 +88,10 @@ function ConversationView({
   onOpenThread?: (threadId: string) => void;
   call?: { kind: "dm" | "group"; title: string };
   commandsCommunityId?: string;
+  jumpMessageId: string | null;
 }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const me = useSession((state) => state.user);
   const { socket } = useRealtime();
   const notices = useTyping((state) => state.notices);
@@ -114,7 +123,14 @@ function ConversationView({
   const [mentionIndex, setMentionIndex] = useState(0);
   const [mentionDismissed, setMentionDismissed] = useState<string | null>(null);
   const mentionListId = useId();
+  const [pinsOpen, setPinsOpen] = useState(false);
+  const [holdUnread, setHoldUnread] = useState(false);
+  const [jumpWindow, setJumpWindow] = useState<JumpWindow | null>(null);
+  const [jumpError, setJumpError] = useState<string | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(jumpMessageId);
+  const [jumpNonce, setJumpNonce] = useState(0);
   const sendLock = useRef(false);
+  const scrolledJump = useRef<string | null>(null);
   const hydrated = useRef(false);
   const draftRef = useRef(draft);
   const filesRef = useRef(pendingFiles);
@@ -147,9 +163,44 @@ function ConversationView({
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => api.messages(conversationId, { cursor: pageParam, limit: 40 }),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: !jumpMessageId || jumpError != null,
+  });
+  const pins = useQuery({
+    queryKey: ["pins", conversationId],
+    queryFn: () => api.pins(conversationId),
   });
 
-  const messages = history.data ? [...history.data.pages].reverse().flatMap((page) => page.messages) : [];
+  useEffect(() => {
+    setHoldUnread(false);
+    setPinsOpen(false);
+    setJumpWindow(null);
+    setJumpError(null);
+    setHighlightId(jumpMessageId);
+    setJumpNonce((value) => value + 1);
+    scrolledJump.current = null;
+    if (!jumpMessageId) return;
+    let cancelled = false;
+    void api
+      .messages(conversationId, { around: jumpMessageId, limit: 40 })
+      .then((page) => {
+        if (cancelled) return;
+        if (!page.messages.some((item) => item.id === jumpMessageId)) {
+          setJumpError("That message is not in this conversation.");
+          return;
+        }
+        setJumpWindow(windowFromPage(page));
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setJumpError(errorText(error, "That message could not be loaded."));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId, jumpMessageId]);
+
+  const historyMessages = history.data ? [...history.data.pages].reverse().flatMap((page) => page.messages) : [];
+  const messages = jumpWindow ? jumpWindow.messages : historyMessages;
+  const viewingLatest = !jumpWindow || jumpWindow.newerCursor == null;
   const virtualizer = useVirtualizer({
     count: messages.length,
     getScrollElement: () => parentRef.current,
@@ -198,13 +249,23 @@ function ConversationView({
 
   const lastMessage = messages[messages.length - 1];
   useEffect(() => {
+    if (holdUnread || !viewingLatest) return;
     if (!lastMessage || lastMessage.author.id === me?.id) return;
     void api.markRead(conversationId, lastMessage.id).then(() => {
       void queryClient.invalidateQueries({ queryKey: ["community"] });
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       void queryClient.invalidateQueries({ queryKey: ["threads"] });
+      void queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
     });
-  }, [conversationId, lastMessage, me?.id, queryClient]);
+  }, [conversationId, holdUnread, lastMessage, me?.id, queryClient, viewingLatest]);
+
+  useEffect(() => {
+    if (!jumpWindow || !lastMessage) return;
+    const cached = queryClient.getQueryData<{ pages: { messages: MessageView[] }[] }>(["messages", conversationId]);
+    const latest = cached?.pages[0]?.messages.at(-1);
+    if (!latest || latest.id === lastMessage.id) return;
+    setJumpWindow((current) => (current ? upsertJumpMessage(current, latest) : current));
+  }, [conversationId, jumpWindow, lastMessage, queryClient]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setTick((value) => value + 1), 1000);
@@ -244,14 +305,52 @@ function ConversationView({
       anchorRef.current = null;
       return;
     }
+    const jumpKey = highlightId ? `${highlightId}:${jumpNonce}` : null;
+    if (highlightId && jumpKey && scrolledJump.current !== jumpKey) {
+      const index = messages.findIndex((item) => item.id === highlightId);
+      if (index >= 0) {
+        stickRef.current = false;
+        virtualizer.scrollToIndex(index, { align: "center" });
+        scrolledJump.current = jumpKey;
+        return;
+      }
+    }
     if (stickRef.current) el.scrollTop = el.scrollHeight;
-  }, [messages.length, messages[messages.length - 1]?.id]);
+  }, [highlightId, jumpNonce, messages, messages.length, messages[messages.length - 1]?.id, virtualizer]);
 
   async function loadOlder() {
     const el = parentRef.current;
     if (el) anchorRef.current = el.scrollHeight;
     stickRef.current = false;
+    if (jumpWindow?.nextCursor) {
+      const page = await api.messages(conversationId, { cursor: jumpWindow.nextCursor, limit: 40 });
+      setJumpWindow((current) => (current ? prependOlder(current, page) : current));
+      return;
+    }
     await history.fetchNextPage();
+  }
+
+  async function loadNewer() {
+    if (!jumpWindow?.newerCursor) return;
+    stickRef.current = false;
+    const page = await api.messages(conversationId, { newer: jumpWindow.newerCursor, limit: 40 });
+    setJumpWindow((current) => (current ? appendNewer(current, page) : current));
+  }
+
+  async function jumpToLatest() {
+    setJumpWindow(null);
+    setJumpError(null);
+    setHighlightId(null);
+    scrolledJump.current = null;
+    stickRef.current = true;
+    await queryClient.invalidateQueries({ queryKey: ["messages", conversationId] });
+  }
+
+  function refreshUnread() {
+    void queryClient.invalidateQueries({ queryKey: ["community"] });
+    void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    void queryClient.invalidateQueries({ queryKey: ["threads"] });
+    void queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
   }
 
   async function postOptimistic(snapshot: { content: string | null; files: AttachmentView[]; reply: DraftReply | null }) {
@@ -274,6 +373,8 @@ function ConversationView({
         attachmentIds: snapshot.files.length > 0 ? snapshot.files.map((file) => file.id) : undefined,
       });
       appendMessage(queryClient, message);
+      setJumpWindow((current) => (current ? upsertJumpMessage(current, message) : current));
+      setHoldUnread(false);
       usePending.getState().remove(localId);
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       void queryClient.invalidateQueries({ queryKey: ["community"] });
@@ -480,7 +581,23 @@ function ConversationView({
     (notice) => notice.conversationId === conversationId && notice.until > Date.now() && notice.userId !== me?.id,
   );
   const canSend = conversation.data?.canSend !== false;
+  const canPin = conversation.data?.canPin === true;
   const muted = conversation.data?.muted === true;
+  const jumpLoading = Boolean(jumpMessageId) && !jumpWindow && !jumpError;
+  const hasOlder = jumpWindow ? Boolean(jumpWindow.nextCursor) : Boolean(history.hasNextPage);
+
+  function jumpToMessage(messageId: string) {
+    setHighlightId(messageId);
+    setJumpNonce((value) => value + 1);
+    if (messages.some((item) => item.id === messageId)) return;
+    void api
+      .messages(conversationId, { around: messageId, limit: 40 })
+      .then((page) => {
+        setJumpError(null);
+        setJumpWindow(windowFromPage(page));
+      })
+      .catch((error: unknown) => setFormError(errorText(error, "That message could not be loaded.")));
+  }
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
@@ -496,24 +613,84 @@ function ConversationView({
           </div>
           {subtitle ? <p className="truncate text-xs text-muted">{subtitle}</p> : null}
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            void api.setMuted(conversationId, !muted).then(() => {
-              void queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
-            });
-          }}
-        >
-          {muted ? "Unmute" : "Mute"}
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setPinsOpen((open) => !open)}>
+            Pins{pins.data && pins.data.messages.length > 0 ? ` · ${pins.data.messages.length}` : ""}
+          </Button>
+          {holdUnread ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                void api.markRead(conversationId).then(() => {
+                  setHoldUnread(false);
+                  refreshUnread();
+                });
+              }}
+            >
+              Mark read
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                void api.markUnread(conversationId).then(() => {
+                  setHoldUnread(true);
+                  refreshUnread();
+                });
+              }}
+            >
+              Mark unread
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              void api.setMuted(conversationId, !muted).then(() => {
+                void queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
+              });
+            }}
+          >
+            {muted ? "Unmute" : "Mute"}
+          </Button>
+        </div>
       </header>
       {call ? <CallJoin conversationId={conversationId} kind={call.kind} title={call.title} /> : null}
+      {pinsOpen ? (
+        <div className="border-b px-4 py-3">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">Pinned messages</p>
+          {pins.isLoading ? <p className="mt-2 text-sm text-muted">Loading pins…</p> : null}
+          {pins.data && pins.data.messages.length === 0 ? <p className="mt-2 text-sm text-muted">No pinned messages.</p> : null}
+          <ul className="mt-2 space-y-2">
+            {pins.data?.messages.map((item) => (
+              <li key={item.id}>
+                <button type="button" className="w-full rounded-md border px-3 py-2 text-left hover:bg-surface" onClick={() => jumpToMessage(item.id)}>
+                  <p className="text-xs text-muted">{item.author.displayName}</p>
+                  <p className="mt-1 truncate text-sm">{item.content ?? "Attachment"}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {jumpError ? <p className="px-4 pt-3 text-sm text-danger">{jumpError}</p> : null}
+      {jumpWindow && !viewingLatest ? (
+        <div className="flex items-center justify-between gap-2 border-b px-4 py-2">
+          <p className="text-xs text-muted">You jumped to an earlier message.</p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void jumpToLatest()}>
+            Jump to latest
+          </Button>
+        </div>
+      ) : null}
 
-      {history.isLoading ? (
+      {jumpLoading || history.isLoading ? (
         <p role="status" className="px-4 py-6 text-sm text-muted">Loading messages…</p>
-      ) : history.isError ? (
+      ) : history.isError && !jumpWindow ? (
         <div className="px-4 py-6">
           <p role="alert" className="text-sm text-danger">
             {errorText(history.error, "Messages could not be loaded.")}
@@ -535,7 +712,7 @@ function ConversationView({
             stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 96;
           }}
         >
-          {history.hasNextPage ? (
+          {hasOlder ? (
             <div className="py-3">
               <Button type="button" variant="secondary" size="sm" disabled={history.isFetchingNextPage} onClick={() => void loadOlder()}>
                 {history.isFetchingNextPage ? "Loading older messages…" : "Load older messages"}
@@ -551,7 +728,7 @@ function ConversationView({
                   key={message.id}
                   data-index={item.index}
                   ref={virtualizer.measureElement}
-                  className="absolute left-0 top-0 w-full py-2"
+                  className={`absolute left-0 top-0 w-full py-2 ${highlightId === message.id ? "rounded-md ring-2 ring-ring" : ""}`}
                   style={{ transform: `translateY(${item.start}px)` }}
                 >
                   <MessageRow
@@ -559,6 +736,38 @@ function ConversationView({
                     mine={message.author.id === me?.id && !message.webhook}
                     selfId={me?.id}
                     narrow={narrow}
+                    canPin={canPin}
+                    onProfile={() => navigate(`/u/${message.author.username}`)}
+                    onCopy={() => {
+                      if (!message.content) return;
+                      void navigator.clipboard.writeText(message.content).catch(() => {
+                        setFormError("The message text was not copied.");
+                      });
+                    }}
+                    onPin={() => {
+                      const action = message.pinned
+                        ? api.unpinMessage(conversationId, message.id)
+                        : api.pinMessage(conversationId, message.id);
+                      void action
+                        .then((view) => {
+                          setPinned(queryClient, conversationId, message.id, view.pinned);
+                          setJumpWindow((current) => (current ? upsertJumpMessage(current, view) : current));
+                          void queryClient.invalidateQueries({ queryKey: ["pins", conversationId] });
+                        })
+                        .catch((error: unknown) => setFormError(errorText(error, "The pin was not saved.")));
+                    }}
+                    onMarkUnread={() => {
+                      void api
+                        .markUnread(conversationId, message.id)
+                        .then(() => {
+                          setHoldUnread(true);
+                          refreshUnread();
+                        })
+                        .catch((error: unknown) => setFormError(errorText(error, "The conversation was not marked unread.")));
+                    }}
+                    onJumpReply={() => {
+                      if (message.replyTo) jumpToMessage(message.replyTo.id);
+                    }}
                     onReply={() => {
                       setEditing(null);
                       setEditText("");
@@ -628,6 +837,13 @@ function ConversationView({
               );
             })}
           </div>
+          {jumpWindow?.newerCursor ? (
+            <div className="py-3">
+              <Button type="button" variant="secondary" size="sm" onClick={() => void loadNewer()}>
+                Load newer messages
+              </Button>
+            </div>
+          ) : null}
         </div>
       )}
 
@@ -933,6 +1149,7 @@ function MessageRow({
   selfId,
   narrow,
   showThread,
+  canPin,
   onReply,
   onEdit,
   onDelete,
@@ -941,12 +1158,18 @@ function MessageRow({
   onThread,
   onVote,
   onClosePoll,
+  onCopy,
+  onPin,
+  onMarkUnread,
+  onJumpReply,
+  onProfile,
 }: {
   message: MessageView;
   mine: boolean;
   selfId?: string;
   narrow: boolean;
   showThread: boolean;
+  canPin: boolean;
   onReply: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -955,6 +1178,11 @@ function MessageRow({
   onThread: () => void;
   onVote: (optionId: string) => void;
   onClosePoll: () => void;
+  onCopy: () => void;
+  onPin: () => void;
+  onMarkUnread: () => void;
+  onJumpReply: () => void;
+  onProfile: () => void;
 }) {
   const when = new Date(message.createdAt).toLocaleString(undefined, {
     month: "short",
@@ -967,8 +1195,12 @@ function MessageRow({
     ? []
     : [
         { id: "reply", label: "Reply", onSelect: onReply },
+        ...(message.replyTo ? [{ id: "jump-reply", label: "Jump to replied message", onSelect: onJumpReply }] : []),
         ...(showThread ? [{ id: "thread", label: message.thread ? "Open thread" : "Start thread", onSelect: onThread }] : []),
         { id: "save", label: message.bookmarked ? "Unsave" : "Save", onSelect: onBookmark },
+        ...(message.content ? [{ id: "copy", label: "Copy text", onSelect: onCopy }] : []),
+        { id: "unread", label: "Mark unread", onSelect: onMarkUnread },
+        ...(canPin ? [{ id: "pin", label: message.pinned ? "Unpin" : "Pin", onSelect: onPin }] : []),
         ...REACTIONS.map((emoji) => ({ id: `react-${emoji}`, label: `React ${emoji}`, onSelect: () => onReact(emoji) })),
         ...(mine
           ? [
@@ -992,21 +1224,22 @@ function MessageRow({
       }}
     >
       <div className="flex items-baseline gap-2">
-        <span className="text-sm font-semibold" style={{ color: message.author.accentColor }}>
+        <button type="button" className="text-sm font-semibold" style={{ color: message.author.accentColor }} onClick={onProfile}>
           {message.author.displayName}
           {message.webhook ? <span className="ml-2 text-[10px] font-medium uppercase text-muted">Webhook</span> : null}
           {!message.webhook && message.author.bot ? <span className="ml-2 text-[10px] font-medium uppercase text-muted">Bot</span> : null}
-        </span>
+        </button>
         <time className="text-[11px] text-muted" dateTime={message.createdAt}>
           {when}
         </time>
         {message.editedAt && !message.deleted ? <span className="text-[11px] text-muted">edited</span> : null}
         {message.bookmarked ? <span className="text-[11px] text-accent">saved</span> : null}
+        {message.pinned ? <span className="text-[11px] text-accent">pinned</span> : null}
       </div>
       {message.replyTo ? (
-        <p className="mt-1 border-l-2 border-accent/60 pl-2 text-xs text-muted">
+        <button type="button" className="mt-1 w-full border-l-2 border-accent/60 pl-2 text-left text-xs text-muted" onClick={onJumpReply}>
           {message.replyTo.authorName}: {message.replyTo.excerpt ?? "Deleted message"}
-        </p>
+        </button>
       ) : null}
       {message.deleted || (message.content == null && message.attachments.length === 0) ? (
         <p className="mt-1 text-sm italic text-muted">Message deleted.</p>
@@ -1099,6 +1332,19 @@ function MessageRow({
           <button type="button" className="hover:text-foreground" onClick={onBookmark}>
             {message.bookmarked ? "Unsave" : "Save"}
           </button>
+          {message.content ? (
+            <button type="button" className="hover:text-foreground" onClick={onCopy}>
+              Copy
+            </button>
+          ) : null}
+          <button type="button" className="hover:text-foreground" onClick={onMarkUnread}>
+            Mark unread
+          </button>
+          {canPin ? (
+            <button type="button" className="hover:text-foreground" onClick={onPin}>
+              {message.pinned ? "Unpin" : "Pin"}
+            </button>
+          ) : null}
           {!mine ? <ReportMessage messageId={message.id} /> : null}
           {mine ? (
             <button type="button" className="hover:text-foreground" onClick={onEdit}>

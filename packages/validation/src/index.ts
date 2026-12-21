@@ -278,18 +278,34 @@ export const editMessageSchema = z.object({
   content: messageContentSchema,
 });
 
-export const messageQuerySchema = z.object({
-  cursor: z.preprocess(
-    (value) => (value === "" || value === undefined ? undefined : value),
-    z.string().min(1).max(40).optional(),
-  ),
-  limit: z.preprocess(
-    (value) => (value === undefined || value === "" ? 50 : value),
-    z.coerce.number().int().min(1).max(100),
-  ),
-});
+export const messageQuerySchema = z
+  .object({
+    cursor: z.preprocess(
+      (value) => (value === "" || value === undefined ? undefined : value),
+      z.string().min(1).max(40).optional(),
+    ),
+    around: z.preprocess(
+      (value) => (value === "" || value === undefined ? undefined : value),
+      z.string().min(1).max(40).optional(),
+    ),
+    newer: z.preprocess(
+      (value) => (value === "" || value === undefined ? undefined : value),
+      z.string().min(1).max(40).optional(),
+    ),
+    limit: z.preprocess(
+      (value) => (value === undefined || value === "" ? 50 : value),
+      z.coerce.number().int().min(1).max(100),
+    ),
+  })
+  .refine((value) => [value.cursor, value.around, value.newer].filter(Boolean).length <= 1, {
+    message: "Use only one of cursor, around, or newer",
+  });
 
 export const markReadSchema = z.object({
+  messageId: z.string().min(1).max(40).optional(),
+});
+
+export const markUnreadSchema = z.object({
   messageId: z.string().min(1).max(40).optional(),
 });
 
@@ -338,6 +354,7 @@ export type CreateForumReplyInput = z.infer<typeof createForumReplySchema>;
 export type NotificationPreferenceInput = z.infer<typeof notificationPreferenceSchema>;
 export type MessageQuery = z.infer<typeof messageQuerySchema>;
 export type MarkReadInput = z.infer<typeof markReadSchema>;
+export type MarkUnreadInput = z.infer<typeof markUnreadSchema>;
 export type CreateConversationInput = z.infer<typeof createConversationSchema>;
 
 export const voiceStateSchema = z

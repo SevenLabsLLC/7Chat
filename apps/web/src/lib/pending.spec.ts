@@ -31,6 +31,7 @@ function message(overrides: Partial<MessageView> & Pick<MessageView, "id" | "con
     poll: null,
     thread: null,
     bookmarked: false,
+    pinned: false,
     createdAt: "2026-01-01T00:00:00.000Z",
     editedAt: null,
     webhook: null,
@@ -75,7 +76,7 @@ describe("pending messages", () => {
   it("drops a pending row once the refetched history contains it", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(["messages", "c1"], {
-      pages: [{ messages: [message({ id: "m1", content: "hello" })], nextCursor: null }],
+      pages: [{ messages: [message({ id: "m1", content: "hello" })], nextCursor: null, newerCursor: null }],
       pageParams: [undefined],
     });
     usePending.getState().add(pending());

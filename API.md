@@ -202,19 +202,25 @@ Direct messages, group conversations, and text channels share one message table.
 
 `POST /api/v1/conversations` with `{ "kind": "dm", "username" }` or `{ "kind": "group", "usernames": ["a", "b"], "name": "optional" }`. A group needs two other people. A block prevents the direct message and prevents the creator from adding a blocked person.
 
-`GET /api/v1/conversations/:id` returns `canSend`.
+`GET /api/v1/conversations/:id` returns `canSend` and `canPin`. `canPin` is true for a direct message or group member. In a community channel it is true only with `ManageCommunity`. Forum channels return `canPin: false`.
 
 `GET /api/v1/conversations/:id/mention-candidates` returns `{ people }` for mention autocomplete. The caller must be able to read the conversation. Direct and group chats return their members. A channel, including a thread started there, returns community members who have `ViewChannel` in that channel. A caller who cannot read it gets 403.
 
-`GET /api/v1/conversations/:id/messages?cursor=&limit=` returns a page of up to `limit` messages (default 50, max 100), oldest first inside the page. `nextCursor` is the id to pass to load older messages, or null. The cursor message itself is not repeated.
+`GET /api/v1/conversations/:id/messages?cursor=&limit=` returns a page of up to `limit` messages (default 50, max 100), oldest first inside the page. `nextCursor` is the id to pass to load older messages, or null. The cursor message itself is not repeated. `newerCursor` is null on this latest-page path.
+
+`around=<messageId>` returns a window around that message, still oldest first. `nextCursor` loads older messages. `newerCursor` is the id to pass as `newer=` to load newer messages, or null when the window already includes the latest. `cursor`, `around`, and `newer` cannot be combined. A message that is not in the conversation is `404`. A caller who cannot read the conversation is `403`.
 
 `POST /api/v1/conversations/:id/messages` with `{ "content", "replyToId": null, "attachmentIds": [] }`. Content is markdown source, up to 4000 characters. An attachment-only message may omit content. The response returns that source, not HTML. `@username` mentions that match an account are stored and returned on `mentions`. Sends are rate limited. A forum channel's conversation rejects this route.
 
-Each message also returns `attachments`, `reactions`, `poll`, `thread`, and `bookmarked`. `reactions` are `{ emoji, count, userIds }`. `thread` is `{ id, replyCount, unreadCount }` or null. `bookmarked` is true only for the caller.
+Each message also returns `attachments`, `reactions`, `poll`, `thread`, `bookmarked`, and `pinned`. `reactions` are `{ emoji, count, userIds }`. `thread` is `{ id, replyCount, unreadCount }` or null. `bookmarked` is true only for the caller. `pinned` is true when the message is pinned in that conversation.
 
 `PATCH /api/v1/conversations/:id/messages/:messageId` edits your own message. `DELETE` soft-deletes it. The API then returns `content: null` and `deleted: true`. The channel owner can delete someone else's message.
 
 `POST /api/v1/conversations/:id/read` with optional `{ "messageId" }` moves the read cursor. Unread counts are messages from other people after that cursor. Thread conversations use the same route and the same read-state rows.
+
+`POST /api/v1/conversations/:id/unread` with optional `{ "messageId" }` moves the read cursor to just before that message, or just before the latest message when the id is omitted. The caller must be able to read the conversation.
+
+`GET /api/v1/conversations/:id/pins` returns `{ messages }` for pinned messages the caller can read, newest pin first. `PUT` and `DELETE /api/v1/conversations/:id/messages/:messageId/pin` pin or unpin. Direct and group members can pin. A channel requires `ManageCommunity`. A deleted message cannot be pinned. A conversation holds at most 50 pins. Deleting a message removes its pin.
 
 `PUT /api/v1/conversations/:id/mute` with `{ "muted": true | false }` stores a per-conversation mute. A mute suppresses mention and reply notifications for that conversation and for threads started from its messages. The web client's browser alert for that direct message uses the same mute flag. It does not hide the messages. `GET` conversation includes `muted`.
 
@@ -228,7 +234,7 @@ The handshake must carry the session cookie or `auth.token` / `Authorization: Be
 
 Client events: `community:join` `{ communityId }`, `conversation:join` and `conversation:leave` `{ conversationId }`, `typing:start` `{ conversationId }`, `presence:ping`.
 
-Server events: `ready` `{ userId }`, `message:create` and `message:update` `{ message }`, `message:delete` `{ conversationId, messageId }`, `reaction:update` `{ conversationId, messageId, reactions }`, `poll:update` `{ conversationId, messageId, actorId, optionId, poll }`, `thread:update` `{ parentConversationId, parentMessageId, threadId, replyCount, authorId }`, `notification:create` `{ notification }`, `typing` `{ conversationId, userId, displayName, active }`, `presence` `{ userId, status, customStatus }`, `realtime:error` `{ message }`.
+Server events: `ready` `{ userId }`, `message:create` and `message:update` `{ message }`, `message:delete` `{ conversationId, messageId }`, `reaction:update` `{ conversationId, messageId, reactions }`, `poll:update` `{ conversationId, messageId, actorId, optionId, poll }`, `thread:update` `{ parentConversationId, parentMessageId, threadId, replyCount, authorId }`, `pin:update` `{ conversationId, messageId, pinned }`, `notification:create` `{ notification }`, `typing` `{ conversationId, userId, displayName, active }`, `presence` `{ userId, status, customStatus }`, `realtime:error` `{ message }`.
 
 `poll:update` omits `myOptionId`. The client that cast the vote applies `optionId` when `actorId` is itself. Other clients keep their own vote and replace the counts.
 

@@ -493,9 +493,11 @@ export class SevenChatClient {
     return this.request(`/api/v1/conversations/${id}/mention-candidates`);
   }
 
-  messages(id: string, query: { cursor?: string; limit?: number } = {}): Promise<MessagePage> {
+  messages(id: string, query: { cursor?: string; around?: string; newer?: string; limit?: number } = {}): Promise<MessagePage> {
     const params = new URLSearchParams();
     if (query.cursor) params.set("cursor", query.cursor);
+    if (query.around) params.set("around", query.around);
+    if (query.newer) params.set("newer", query.newer);
     if (query.limit) params.set("limit", String(query.limit));
     const queryString = params.toString();
     const suffix = queryString ? `?${queryString}` : "";
@@ -525,6 +527,25 @@ export class SevenChatClient {
       method: "POST",
       body: JSON.stringify(messageId ? { messageId } : {}),
     });
+  }
+
+  markUnread(id: string, messageId?: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/conversations/${id}/unread`, {
+      method: "POST",
+      body: JSON.stringify(messageId ? { messageId } : {}),
+    });
+  }
+
+  pins(id: string): Promise<{ messages: MessageView[] }> {
+    return this.request(`/api/v1/conversations/${id}/pins`);
+  }
+
+  pinMessage(id: string, messageId: string): Promise<MessageView> {
+    return this.request(`/api/v1/conversations/${id}/messages/${messageId}/pin`, { method: "PUT" });
+  }
+
+  unpinMessage(id: string, messageId: string): Promise<MessageView> {
+    return this.request(`/api/v1/conversations/${id}/messages/${messageId}/pin`, { method: "DELETE" });
   }
 
   setMuted(id: string, muted: boolean): Promise<{ muted: boolean }> {

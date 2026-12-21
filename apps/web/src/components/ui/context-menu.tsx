@@ -1,4 +1,5 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useLayer } from "@/lib/layer";
 
 export interface ContextMenuItem {
@@ -23,13 +24,24 @@ export function ContextMenu({
   onClose: () => void;
 }) {
   const ref = useLayer<HTMLDivElement>(true, onClose);
-  const enabled = items.filter((item) => !item.disabled);
   const active = useRef(0);
+  const [pos, setPos] = useState({ left: x, top: y });
 
   useEffect(() => {
     const first = ref.current?.querySelector<HTMLElement>("[role='menuitem']:not([disabled])");
     first?.focus();
   }, [ref]);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    let left = x;
+    let top = y;
+    if (left + rect.width > window.innerWidth - 8) left = window.innerWidth - rect.width - 8;
+    if (top + rect.height > window.innerHeight - 8) top = window.innerHeight - rect.height - 8;
+    setPos({ left: Math.max(8, left), top: Math.max(8, top) });
+  }, [items.length, ref, x, y]);
 
   function onKey(event: ReactKeyboardEvent<HTMLDivElement>) {
     const nodes = Array.from(ref.current?.querySelectorAll<HTMLElement>("[role='menuitem']:not([disabled])") ?? []);
@@ -42,18 +54,17 @@ export function ContextMenu({
     }
   }
 
-  const left = Math.min(x, typeof window === "undefined" ? x : window.innerWidth - 220);
-  const top = Math.min(y, typeof window === "undefined" ? y : window.innerHeight - 16 - enabled.length * 40);
+  if (typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50" onMouseDown={onClose}>
       <div
         ref={ref}
         role="menu"
         aria-label={label}
         tabIndex={-1}
-        className="absolute min-w-48 rounded-md border bg-surface py-1 shadow-lg outline-none"
-        style={{ left: Math.max(8, left), top: Math.max(8, top) }}
+        className="absolute max-h-[min(24rem,calc(100vh-16px))] min-w-48 overflow-y-auto rounded-md border bg-surface py-1 shadow-lg outline-none"
+        style={{ left: pos.left, top: pos.top }}
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={onKey}
       >
@@ -75,7 +86,8 @@ export function ContextMenu({
           </button>
         ))}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

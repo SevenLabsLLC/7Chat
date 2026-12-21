@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { channelMessagePath, conversationMessagePath } from "@/lib/message-path";
 import {
   disableBrowserAlerts,
   enableBrowserAlerts,
@@ -60,8 +61,9 @@ export function NotificationsPanel() {
               onClick={() => {
                 void api.markNotificationRead(item.id).then(() => queryClient.invalidateQueries({ queryKey: ["notifications"] }));
                 if (item.kind === "friend_request") navigate("/");
-                else if (item.communityId && item.channelId) navigate(`/c/${item.communityId}/channels/${item.channelId}`);
-                else if (item.conversationId) navigate(`/dm/${item.conversationId}`);
+                else if (item.communityId && item.channelId) {
+                  navigate(channelMessagePath(item.communityId, item.channelId, { messageId: item.messageId }));
+                } else if (item.conversationId) navigate(conversationMessagePath(item.conversationId, item.messageId));
               }}
               className={`w-full rounded-md border px-3 py-2 text-left ${item.read ? "opacity-70" : "border-accent/50"}`}
             >

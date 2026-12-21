@@ -133,6 +133,9 @@ export function FriendsPanel() {
                 accent={person.accentColor}
                 actions={
                   <>
+                    <Button type="button" size="sm" variant="secondary" onClick={() => navigate(`/u/${person.username}`)}>
+                      Profile
+                    </Button>
                     <Button type="button" size="sm" onClick={() => void message(person.username)}>
                       Message
                     </Button>

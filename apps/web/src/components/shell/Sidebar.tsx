@@ -37,8 +37,10 @@ export function Sidebar() {
 function HomeSidebar() {
   const user = useSession((state) => state.user);
   const setNavOpen = useSession((state) => state.setNavOpen);
+  const queryClient = useQueryClient();
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: () => api.conversations() });
   const [dialog, setDialog] = useState<"dm" | "group" | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[]; label: string } | null>(null);
 
   return (
     <div className="flex h-full flex-col px-3 py-4">
@@ -96,8 +98,45 @@ function HomeSidebar() {
         {conversations.data?.conversations.map((conversation) => {
           const others = conversation.members.filter((member) => member.id !== user?.id);
           const title = conversation.name || others.map((member) => member.displayName).join(", ") || "Conversation";
+          const items: ContextMenuItem[] = [
+            {
+              id: "open",
+              label: `Open ${title}`,
+              onSelect: () => {
+                setNavOpen(false);
+              },
+            },
+            conversation.unreadCount > 0
+              ? {
+                  id: "read",
+                  label: "Mark as read",
+                  onSelect: () => {
+                    void api.markRead(conversation.id).then(() => queryClient.invalidateQueries({ queryKey: ["conversations"] }));
+                  },
+                }
+              : {
+                  id: "unread",
+                  label: "Mark unread",
+                  onSelect: () => {
+                    void api.markUnread(conversation.id).then(() => queryClient.invalidateQueries({ queryKey: ["conversations"] }));
+                  },
+                },
+          ];
           return (
-            <NavLink key={conversation.id} to={`/dm/${conversation.id}`} className={linkClass} onClick={() => setNavOpen(false)}>
+            <NavLink
+              key={conversation.id}
+              to={`/dm/${conversation.id}`}
+              className={linkClass}
+              onClick={() => setNavOpen(false)}
+              onContextMenu={(event) => {
+                const point = contextMenuFromEvent(event);
+                setMenu({ ...point, label: title, items });
+              }}
+              onKeyDown={(event) => {
+                const point = contextMenuFromKeyboard(event);
+                if (point) setMenu({ ...point, label: title, items });
+              }}
+            >
               <span className="flex items-center justify-between gap-2">
                 <span className="truncate">{title}</span>
                 {conversation.unreadCount > 0 ? (
@@ -117,6 +156,7 @@ function HomeSidebar() {
       </div>
       <UserControls />
       {dialog === "dm" ? <DmDialog onClose={() => setDialog(null)} /> : null}
+      {menu ? <ContextMenu x={menu.x} y={menu.y} label={menu.label} items={menu.items} onClose={() => setMenu(null)} /> : null}
       {dialog === "group" ? <GroupDialog onClose={() => setDialog(null)} /> : null}
     </div>
   );
@@ -316,6 +356,25 @@ function ChannelGroups({
                         navigate(`/search?communityId=${communityId}&scope=community`);
                       },
                     },
+                    channel.unreadCount > 0
+                      ? {
+                          id: "read",
+                          label: "Mark as read",
+                          onSelect: () => {
+                            void api.markRead(channel.conversationId).then(() => {
+                              void queryClient.invalidateQueries({ queryKey: ["community", communityId] });
+                            });
+                          },
+                        }
+                      : {
+                          id: "unread",
+                          label: "Mark unread",
+                          onSelect: () => {
+                            void api.markUnread(channel.conversationId).then(() => {
+                              void queryClient.invalidateQueries({ queryKey: ["community", communityId] });
+                            });
+                          },
+                        },
                     ...(canManage
                       ? [
                           ...categories.map((category) => ({

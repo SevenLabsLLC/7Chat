@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { MarkdownBody } from "@/components/messages/MarkdownBody";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { channelMessagePath, conversationMessagePath } from "@/lib/message-path";
 import { errorText } from "@/lib/errors";
 
 export function BookmarksPanel() {
@@ -32,10 +33,14 @@ export function BookmarksPanel() {
               className="w-full text-left"
               onClick={() => {
                 if (item.communityId && item.channelId) {
-                  const thread = item.kind === "thread" ? `?thread=${item.conversationId}` : "";
-                  navigate(`/c/${item.communityId}/channels/${item.channelId}${thread}`);
+                  navigate(
+                    channelMessagePath(item.communityId, item.channelId, {
+                      threadId: item.kind === "thread" ? item.conversationId : null,
+                      messageId: item.message.id,
+                    }),
+                  );
                 } else {
-                  navigate(`/dm/${item.conversationId}`);
+                  navigate(conversationMessagePath(item.conversationId, item.message.id));
                 }
               }}
             >

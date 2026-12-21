@@ -9,7 +9,7 @@ Implemented when the tests are green:
 - Account register, login, logout, and `GET /api/v1/auth/me`
 - Argon2id hashes, httpOnly cookie sessions, bearer token for the same session
 - Profiles, friends, communities, roles, channel overrides, text, forum channels, direct messages, and group conversations
-- Attachments (local disk, or S3 when configured), reactions, threads, Postgres message search, in-app notifications, polls, and bookmarks
+- Attachments (local disk, or S3 when configured), reactions, threads, Postgres message search, in-app notifications, polls, bookmarks, pinned messages, jump-to-message, and mark unread
 - Email verification and password reset through BullMQ and `apps/worker`
 - Staff admin routes and `apps/admin`, including the report queue and cross-community audit list
 - Warnings, timeouts, kicks, bans, unbans, one appeal per ban, text-channel slow mode, a community keyword list, message and user reports, and an audit log. Keyword matching is a list, not a machine-learning moderator
